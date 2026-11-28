@@ -142,10 +142,13 @@ export function phoneFromSender(sender: string): string | null {
 
 /**
  * Best guess at which sender is the lead: the only one that isn't one of our
- * names. Null when it can't tell (the person picks).
+ * names. Falls back to an unsaved-contact phone number when available, else null.
  */
 export function guessLeadSender(senders: string[], ourNames: string[]): string | null {
   const ours = ourNames.map((n) => n.trim().toLowerCase()).filter(Boolean);
   const others = senders.filter((s) => !ours.some((o) => s.toLowerCase() === o || s.toLowerCase().startsWith(o + " ")));
-  return others.length === 1 ? others[0] : null;
+  if (others.length === 1) return others[0];
+  // A contact you haven't saved shows as a number: that's almost always the lead.
+  const numbers = others.filter((s) => phoneFromSender(s) !== null);
+  return numbers.length === 1 ? numbers[0] : null;
 }
