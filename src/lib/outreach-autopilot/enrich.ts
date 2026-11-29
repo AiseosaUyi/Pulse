@@ -3,7 +3,9 @@
 // For a lead with no email yet:
 //   1. website: the lead's own `website`, else a non-social link in its bio,
 //      else one web search for its name (Serper only; never the paid
-//      fallback). A search hit must share a word with the lead's name.
+//      fallback). A search hit's domain must start with the lead's name
+//      (see matchesName), and the site must look local (see LOCAL_HINT):
+//      "Bruno" once matched usebruno.com and "Unknown Contact" microsoft.com.
 //   2. read the site's home, contact and about pages (SSRF-guarded fetch)
 //      and collect addresses on the site's own domain.
 //   3. keep one only if verifyEmailEvidence passes (on the page, same domain,
@@ -34,7 +36,16 @@ const NOT_A_BUSINESS_SITE =
   /(^|\.)(instagram|facebook|fb|tiktok|twitter|x|linkedin|youtube|youtu|wa|whatsapp|threads|snapchat|pinterest|linktr|linktree|beacons|bio|lnk|campsite|taplink|google|goo|bit|tinyurl|t|eventbrite|tix|tixafrica|nairabox|shows|egotickets|lu|luma|jetron|ticketmaster|paystack|flutterwave|selar|wikipedia|tripadvisor|yelp|nairaland|medium|substack|wordpress|blogspot|wixsite|carrd|gruve|sippy)\.[a-z.]+$/i;
 
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
-const STOP = new Set(["the", "and", "events", "event", "ltd", "limited", "nigeria", "lagos", "abuja", "official", "group", "company", "co", "ng", "team"]);
+// Words that say what kind of business it is, or are placeholders, not names.
+const STOP = new Set([
+  "the", "and", "events", "event", "ltd", "limited", "nigeria", "lagos", "abuja", "calabar", "official", "group",
+  "company", "co", "ng", "team", "unknown", "contact", "lounge", "restaurant", "hotel", "hotels", "suites", "bar",
+  "bars", "club", "cafe", "kitchen", "grill", "place", "planner", "planners", "planning", "party", "services",
+  "global", "international", "entertainment", "concepts", "store", "stores", "enterprises", "ventures",
+]);
+
+/** A search-found site must mention one of these (or the lead's city) or be on .ng. */
+const LOCAL_HINT = /\b(nigeria|lagos|abuja|calabar|port harcourt|ibadan|lekki|ikeja|victoria island)\b/i;
 
 export interface EnrichCandidate {
   id: string;
@@ -59,7 +70,7 @@ export function nameWords(...names: (string | null | undefined)[]): string[] {
     .toLowerCase()
     .replace(/[@_.\-]/g, " ")
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 4 && !STOP.has(w));
+    .filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w));
   return [...new Set(words)];
 }
 
@@ -84,11 +95,32 @@ export function siteFromBio(bio: string | null): string | null {
   return null;
 }
 
-/** A search hit counts only if its domain or title shares a word with the lead's name. */
-export function matchesName(result: { url: string; title: string }, words: string[]): boolean {
+const PLACE = "(?:lagos|abuja|calabar|nigeria|naija|ng)";
+const LABEL_PREFIX = new RegExp(`^(?:the)?${PLACE}?`);
+const LABEL_SUFFIX = new RegExp(`${PLACE}$`);
+
+/**
+ * A search hit counts only if its domain is the lead's name: the domain's
+ * first label, without hyphens, a leading "the" or a city, starts with the
+ * lead's first name word and holds at least two of its name words (or the
+ * only one). Page titles don't count, they match far too much ("contact").
+ */
+export function matchesName(result: { url: string; title?: string }, words: string[]): boolean {
   if (!words.length || !isBusinessSite(result.url)) return false;
-  const hay = `${getRegistrableDomain(result.url)} ${result.title}`.toLowerCase();
-  return words.some((w) => hay.includes(w));
+  const label = getRegistrableDomain(result.url)
+    .split(".")[0]
+    .replace(/-/g, "")
+    .replace(LABEL_PREFIX, "")
+    .replace(LABEL_SUFFIX, "");
+  const hits = words.filter((w) => label.includes(w)).length;
+  return label.startsWith(words[0]) && hits >= Math.min(2, words.length);
+}
+
+/** True when a search-found site looks like it belongs to a local business. */
+export function looksLocal(site: string, html: string, city: string | null): boolean {
+  if (/\.ng$/i.test(new URL(site).hostname)) return true;
+  const text = html.toLowerCase();
+  return LOCAL_HINT.test(text) || (!!city && city.trim().length > 2 && text.includes(city.trim().toLowerCase()));
 }
 
 /** Addresses on the site's own domain found in a page, role addresses first. */
@@ -135,18 +167,35 @@ async function findSite(
   }
 }
 
-async function findEmail(site: string): Promise<{ email: string; sourceUrl: string } | null> {
+/**
+ * First verified address on the site. When the site came from a search,
+ * it also has to look local on one of its pages, or nothing is returned.
+ */
+async function findEmail(
+  site: string,
+  check: { viaSearch: boolean; city: string | null }
+): Promise<{ found: { email: string; sourceUrl: string } | null; why?: string }> {
   const origin = new URL(site).origin;
+  let local = !check.viaSearch;
+  let found: { email: string; sourceUrl: string } | null = null;
   for (const path of PAGES) {
     const url = `${origin}${path}`;
     const page = await safeFetchHtml(url);
     if (page.status < 200 || page.status >= 300 || !page.html) continue;
-    for (const email of emailsOnPage(page.html, origin).slice(0, 3)) {
-      const v = await verifyEmailEvidence(email, origin, url);
-      if (v.status === "VERIFIED") return { email, sourceUrl: url };
+    if (!local) local = looksLocal(origin, page.html, check.city);
+    if (!found) {
+      for (const email of emailsOnPage(page.html, origin).slice(0, 3)) {
+        const v = await verifyEmailEvidence(email, origin, url);
+        if (v.status === "VERIFIED") {
+          found = { email, sourceUrl: url };
+          break;
+        }
+      }
     }
+    if (found && local) return { found };
   }
-  return null;
+  if (found && !local) return { found: null, why: `${getRegistrableDomain(origin)} doesn't look like a local business` };
+  return { found: null };
 }
 
 /**
@@ -219,8 +268,9 @@ export async function findEmailsForTenant(
       const ledger = await ledgerCheck(admin, tenantSlug, { domain: site }).catch(() => null);
       if (ledger?.inLedger) why = `website ${getRegistrableDomain(site)} already in ledger`;
       else {
-        found = await findEmail(site).catch(() => null);
-        if (!found) why = `no verifiable email on ${getRegistrableDomain(site)}`;
+        const r = await findEmail(site, { viaSearch, city: c.city }).catch(() => ({ found: null, why: undefined }));
+        found = r.found;
+        if (!found) why = r.why ?? `no verifiable email on ${getRegistrableDomain(site)}`;
       }
     }
 
