@@ -92,4 +92,9 @@ describe("helpers", () => {
     expect(guessLeadSender(["Ada", "Tunde Sippy"], ["Tunde"])).toBe("Ada");
     expect(guessLeadSender(["Ada", "Bola"], [])).toBeNull();
   });
+
+  it("guesses the lead as the only sender shown as a phone number", () => {
+    expect(guessLeadSender(["+234 802 282 1263", "Sippy Sales"], [])).toBe("+234 802 282 1263");
+    expect(guessLeadSender(["+234 802 282 1263", "+234 803 000 0000"], [])).toBeNull();
+  });
 });

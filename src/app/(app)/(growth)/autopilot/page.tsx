@@ -64,9 +64,9 @@ export default async function AutopilotPage() {
       .limit(50),
     admin
       .from("outbound_dms")
-      .select("id, subject, to_email, kind, status, sent_at, error, updated_at")
+      .select("id, subject, to_email, to_contact, channel, send_via, kind, status, sent_at, error, updated_at, prospect_id")
       .eq("tenant_slug", slug)
-      .eq("send_via", "mailbox")
+      .in("send_via", ["mailbox", "by_hand"])
       .in("status", ["sent", "replied", "failed", "cancelled"])
       .order("updated_at", { ascending: false })
       .limit(30),
@@ -79,6 +79,22 @@ export default async function AutopilotPage() {
   ]);
 
   const sentToday = sentTodayRes.count ?? 0;
+
+  // A member sees only sends to leads they own.
+  let recentRows = (recent.data ?? []) as Array<Record<string, unknown>>;
+  if (scope) {
+    const ids = [...new Set(recentRows.map((r) => r.prospect_id as string | null).filter((id): id is string => !!id))];
+    const { data: owned } = ids.length
+      ? await admin
+          .from("prospects")
+          .select("id")
+          .eq("tenant_slug", slug)
+          .eq("owner_person_id", scope.ownerPersonId)
+          .in("id", ids)
+      : { data: [] as Array<{ id: string }> };
+    const ownedIds = new Set((owned ?? []).map((p) => p.id as string));
+    recentRows = recentRows.filter((r) => ownedIds.has(r.prospect_id as string));
+  }
 
   return (
     <div className="max-w-[880px] space-y-6">
@@ -168,23 +184,46 @@ export default async function AutopilotPage() {
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-gray-1100 dark:text-foreground">Recent</h2>
-        {(recent.data ?? []).length === 0 ? (
+        {recentRows.length === 0 ? (
           <p className="text-sm text-gray-1000 dark:text-text-muted">Nothing sent yet.</p>
         ) : (
           <ul className="bg-card border border-border rounded-2xl divide-y divide-border">
-            {(recent.data ?? []).map((r) => (
-              <li key={r.id as string} className="px-5 py-3 text-sm">
-                <p className="text-gray-1100 dark:text-foreground">
-                  {(r.subject as string) || "(no subject)"}{" "}
-                  <span className="text-xs text-gray-1000 dark:text-text-muted">· {r.status as string}</span>
-                </p>
-                <p className="text-xs text-gray-1000 dark:text-text-muted">
-                  {KIND[r.kind as string] ?? r.kind} to {r.to_email as string}
-                  {r.sent_at ? ` · ${new Date(r.sent_at as string).toLocaleString()}` : ""}
-                  {r.error ? ` · ${r.error as string}` : ""}
-                </p>
-              </li>
-            ))}
+            {recentRows.map((r) => {
+              const channel = r.channel as string;
+              const sendVia = r.send_via as string;
+              const isNonEmail = channel === "whatsapp" || channel === "instagram";
+              return (
+                <li key={r.id as string} className="px-5 py-3 text-sm">
+                  {isNonEmail ? (
+                    <>
+                      <p className="text-gray-1100 dark:text-foreground">
+                        {channel === "whatsapp" ? "WhatsApp reply" : "Instagram reply"}{" "}
+                        <span className="text-xs text-gray-1000 dark:text-text-muted">
+                          · {sendVia === "by_hand" && r.status === "sent" ? "sent from phone" : (r.status as string)}
+                        </span>
+                      </p>
+                      <p className="text-xs text-gray-1000 dark:text-text-muted">
+                        to {(r.to_contact as string) || "(unknown contact)"}
+                        {r.sent_at ? ` · ${new Date(r.sent_at as string).toLocaleString()}` : ""}
+                        {r.error ? ` · ${r.error as string}` : ""}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-gray-1100 dark:text-foreground">
+                        {(r.subject as string) || "(no subject)"}{" "}
+                        <span className="text-xs text-gray-1000 dark:text-text-muted">· {r.status as string}</span>
+                      </p>
+                      <p className="text-xs text-gray-1000 dark:text-text-muted">
+                        {KIND[r.kind as string] ?? r.kind} to {r.to_email as string}
+                        {r.sent_at ? ` · ${new Date(r.sent_at as string).toLocaleString()}` : ""}
+                        {r.error ? ` · ${r.error as string}` : ""}
+                      </p>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
