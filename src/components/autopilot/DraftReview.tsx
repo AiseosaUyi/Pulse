@@ -1,5 +1,7 @@
 "use client";
 
+import { Inbox } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useState, useTransition } from "react";
 import { Check, X, Save, AlertTriangle, Send, Copy } from "lucide-react";
 import {
@@ -66,9 +68,13 @@ export function DraftReview({ drafts, mode }: { drafts: ReviewDraft[]; mode: Mod
 
   if (drafts.length === 0) {
     return (
-      <div className="bg-card border border-border rounded-2xl p-8 text-center text-sm text-gray-1000 dark:text-text-muted">
-        Nothing is waiting for approval.
-      </div>
+      <EmptyState
+        compact
+        icon={Inbox}
+        title="Nothing waiting for approval"
+        description="New drafts land here each morning for leads that have a checked email address. Add leads to get the first ones."
+        action={{ label: "Go to leads", href: "/leads" }}
+      />
     );
   }
 

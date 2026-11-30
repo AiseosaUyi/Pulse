@@ -165,7 +165,8 @@ export function Composer({
   const [variants, setVariants] = useState<DraftVariants | null>(null);
   const [pending, startTransition] = useTransition();
   const [expandedPlatforms, setExpandedPlatforms] = useState<Set<Platform>>(new Set());
-  const [otherOpen, setOtherOpen] = useState(false);
+  // Open by default when nothing is connected, so the "connect accounts" step is visible.
+  const [otherOpen, setOtherOpen] = useState(!hasConnections);
   const [mobilePlatform, setMobilePlatform] = useState<Platform>("x");
   const [schedulingPlatform, setSchedulingPlatform] = useState<Platform | null>(null);
   const [scheduleTime, setScheduleTime] = useState("");

@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { CheckCircle2, MessageSquareWarning, ShieldCheck, UserCog } from "lucide-react";
+import { CheckCircle2, Columns3, MessageSquareWarning, ShieldCheck, UserCog } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/Toaster";
 import {
@@ -22,6 +23,7 @@ interface WorkflowTabProps {
   isApprover: boolean;
   isAdmin: boolean;
   onOpenTask: (occ: TaskOccurrence) => void;
+  onCreateTask?: () => void;
 }
 
 const COLUMN_TONE: Record<BoardColumn, string> = {
@@ -48,6 +50,7 @@ export function WorkflowTab({
   isApprover,
   isAdmin,
   onOpenTask,
+  onCreateTask,
 }: WorkflowTabProps) {
   const [items, setItems] = useState(occurrences);
   // Re-sync when the server sends fresh data (e.g. after creating a task),
@@ -235,6 +238,15 @@ export function WorkflowTab({
             Save approvers
           </Button>
         </div>
+      )}
+
+      {items.length === 0 && (
+        <EmptyState
+          icon={Columns3}
+          title="No one-off tasks on the board yet"
+          description="Create a task with a due date and it starts in To do. Move it along as work happens; tasks that need approval stop at In review until an approver says yes."
+          action={onCreateTask ? { label: "Create a task", onClick: onCreateTask } : undefined}
+        />
       )}
 
       {/* Board */}

@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { formatDate, formatCount } from "@/lib/utils/format";
 import { Trash2, ExternalLink, Bookmark, Download } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
 import {
   updateSavedContentStatus,
   deleteSavedContent,
@@ -80,14 +81,22 @@ export function VaultClient({ tenantSlug, saved, trends }: Props) {
           </div>
 
           {visible.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="text-foreground font-medium mb-1">
-                {filter === "all" ? "No extracts yet" : `No ${filter} items`}
-              </p>
-              <p className="text-text-muted text-sm">
-                Paste a link above to save your first item.
-              </p>
-            </div>
+            filter === "all" ? (
+              <div className="p-4">
+                <EmptyState
+                  compact
+                  icon={Bookmark}
+                  title="Your vault is empty"
+                  description="Paste a TikTok, Instagram or YouTube link above to save it with its caption and hook. Posts you like from the Intel feed can be saved here too."
+                  action={{ label: "Find posts in the Intel feed", href: "/intel-feed" }}
+                />
+              </div>
+            ) : (
+              <div className="p-10 text-center">
+                <p className="text-foreground font-medium mb-1">No {filter} items</p>
+                <p className="text-text-muted text-sm">Try another filter.</p>
+              </div>
+            )
           ) : (
             <div className="divide-y divide-border/30">
               {visible.map((c) => (

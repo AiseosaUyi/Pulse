@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, History } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { getCurrentTenant } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -134,18 +135,12 @@ export default async function PostHistoryPage() {
       )}
 
       {posts.length === 0 && publishedViaPulse.length === 0 ? (
-        <div className="bg-card rounded-xl border border-border/50 p-10 text-center max-w-lg mx-auto">
-          <p className="text-sm font-semibold text-foreground mb-2">No posts logged yet</p>
-          <p className="text-text-secondary text-xs leading-relaxed mb-5">
-            Once you start posting via Pulse, your history appears here automatically.
-          </p>
-          <Link
-            href="/composer"
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-4 py-2 text-sm font-medium text-white hover:bg-primary-600 transition-colors"
-          >
-            Compose a post →
-          </Link>
-        </div>
+        <EmptyState
+          icon={History}
+          title="No posts here yet"
+          description="Everything you publish through Pulse is listed here with its reach and saves. Posted somewhere else? Log it with Add post so the numbers stay complete."
+          action={{ label: "Compose a post", href: "/composer" }}
+        />
       ) : posts.length === 0 ? null : (
         <div className="overflow-x-auto -mx-4 md:mx-0">
           <div className="bg-card rounded-xl border border-border/50 overflow-hidden min-w-[900px] md:min-w-0">

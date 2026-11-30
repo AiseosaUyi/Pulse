@@ -23,6 +23,7 @@ import { createGeneration, createSignedVideoUpload, registerVideoAsset } from "@
 import { estimateSeedanceCredits } from "@/lib/video/providers/seedance-constraints";
 import { toast } from "@/components/ui/Toaster";
 import { FeatureSetupNotice } from "@/components/ui/FeatureSetupNotice";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { ClipMode, VideoCharacter } from "@/lib/types/video";
 import type {
   GenerationSummary,
@@ -194,14 +195,8 @@ export function VideoStudioClient({
         <div className="mb-5">
           <FeatureSetupNotice
             icon={Clapperboard}
-            title="Video generation isn't set up yet"
-            description="Storyboards and scripts still work, but rendering clips needs a PicsArt API key — the video provider stays dormant until PICSART_API_KEY is configured."
-            steps={[
-              "Sign up for API access at picsart.io",
-              "Grab your API key from the PicsArt developer dashboard",
-              "Add PICSART_API_KEY to your deployment environment and redeploy",
-            ]}
-            cta={{ label: "Open PicsArt", href: "https://picsart.io", external: true }}
+            title="Video rendering isn't switched on yet"
+            description="You can write scripts and storyboards now. Turning plans into video clips needs the video provider connected for Pulse, which the Pulse admin does once for everyone."
           />
         </div>
       )}
@@ -383,9 +378,13 @@ export function VideoStudioClient({
             <span className="text-xs text-text-muted">{generations.length} generation{generations.length === 1 ? "" : "s"}</span>
           </div>
           {generations.length === 0 ? (
-            <div className="bg-card border border-border rounded-2xl p-10 text-center text-sm text-text-muted">
-              Nothing generated yet. Compose on the left and hit Generate.
-            </div>
+            <EmptyState
+              compact
+              icon={Clapperboard}
+              title="No videos made yet"
+              description="Describe a short video on the left, or start from a plan, and press Generate. Every clip you make is kept here."
+              secondary={{ label: "Get video plans", href: "/ai-content?tab=videos" }}
+            />
           ) : (
             <div className="grid sm:grid-cols-2 gap-3">
               {generations.map((g) => (

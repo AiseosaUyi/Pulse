@@ -86,3 +86,16 @@ describe("simple sidebar", () => {
     expect(hrefs(g)).toEqual(["/dashboard", "/conversations"]);
   });
 });
+
+describe("every feature is on by default", () => {
+  it("defaults each feature to on", () => {
+    for (const f of FEATURES) expect(f.defaultOn).toBe(true);
+  });
+  it("turns everything on for a workspace that never switched anything", () => {
+    const r = resolveFeatures({}, {});
+    for (const f of FEATURES) expect(r[f.key]).toBe(true);
+  });
+  it("still respects a feature someone switched off", () => {
+    expect(resolveFeatures({ video: false }, {}).video).toBe(false);
+  });
+});

@@ -3,10 +3,12 @@
 // "switched off" note) but NOTHING is deleted: its tables, rows and URLs stay,
 // and switching it back on brings everything back as it was.
 //
-// Stored in tenants.settings.features as { [key]: boolean }. A key that has
-// never been set is decided once by `probes`: on if the workspace has any data
-// for it (or if the check fails), off otherwise. Core jobs (Today, Leads,
-// Conversations, Settings) are not switchable.
+// Stored in tenants.settings.features as { [key]: boolean }. Every feature is
+// ON unless an owner or admin switched it off: a workspace with no data for a
+// feature sees that page's empty state (what it is, and the next step), not a
+// "switched off" note. Core jobs (Today, Leads, Conversations, Settings) are
+// not switchable. `probes` lists the tables a feature's data lives in; it is
+// informational only and no longer decides anything.
 
 export type FeatureKey =
   | "autopilot"
@@ -37,7 +39,7 @@ export interface FeatureDef {
   routes: string[];
   /** Any row in any of these means the workspace uses the feature. */
   probes: FeatureProbe[];
-  /** Default when there is no data to look at (new workspace). */
+  /** Value when no one has switched it. Every feature is on by default. */
   defaultOn: boolean;
 }
 
@@ -61,7 +63,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Recurring habits and one-off tasks for the team, with streaks.",
     routes: ["/tasks"],
     probes: [t("tasks")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "analytics",
@@ -69,7 +71,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Import and track your own posts' performance.",
     routes: ["/own-analytics", "/analytics", "/weekly-report"],
     probes: [t("own_post_metrics"), t("analytics_reports")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "intel",
@@ -77,7 +79,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Watch competitors and trends; get briefs from what works for them.",
     routes: ["/intel-feed", "/competition", "/signals", "/content-briefs", "/viral-trends"],
     probes: [t("competitors", "tenant_id"), t("intel_cards", "tenant_id"), t("trend_scouts")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "seo",
@@ -85,7 +87,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Keyword tracking, topical maps and AI blog posts.",
     routes: ["/seo-tracker"],
     probes: [t("blog_posts"), t("seo_posts")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "composer",
@@ -101,7 +103,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Media vault, content pipeline and AI-planned calendar.",
     routes: ["/content-vault", "/ai-content"],
     probes: [t("content_items")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "video",
@@ -109,7 +111,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Generate short videos from your content.",
     routes: ["/video"],
     probes: [t("video_projects")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "content_calendar",
@@ -117,7 +119,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Daily topics with research briefs for solo creators.",
     routes: ["/content-calendar"],
     probes: [t("content_slots")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "schedule",
@@ -125,7 +127,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Schedule posts to connected social accounts.",
     routes: ["/schedule"],
     probes: [t("scheduled_posts")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "broadcasts",
@@ -133,7 +135,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Send WhatsApp broadcasts to lists.",
     routes: ["/broadcasts"],
     probes: [t("broadcast_lists"), t("broadcast_messages")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "post_history",
@@ -141,7 +143,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Everything you published, in one list.",
     routes: ["/post-history"],
     probes: [t("scheduled_posts"), t("own_post_metrics")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "platform_score",
@@ -149,7 +151,7 @@ export const FEATURES: FeatureDef[] = [
     description: "A health score for each social platform.",
     routes: ["/platform-score"],
     probes: [t("own_post_metrics")],
-    defaultOn: false,
+    defaultOn: true,
   },
   {
     key: "ads",
@@ -157,7 +159,7 @@ export const FEATURES: FeatureDef[] = [
     description: "Ad critic and Meta/TikTok ad tracking.",
     routes: ["/ads-tracker"],
     probes: [t("ad_accounts"), t("campaigns")],
-    defaultOn: false,
+    defaultOn: true,
   },
 ];
 

@@ -1,5 +1,7 @@
 import { getCurrentTenant } from "@/lib/auth";
 import Link from "next/link";
+import { Gauge } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getPlatformScore } from "@/lib/services/platform-score";
 
 export default async function PlatformScorePage() {
@@ -19,24 +21,14 @@ export default async function PlatformScorePage() {
 
       {!hasAnyData ? (
         <>
-        <div className="bg-card rounded-2xl border border-border/50 p-10 text-center max-w-lg mx-auto">
-          <p className="text-lg font-semibold text-foreground mb-2">No score yet</p>
-          <p className="text-text-muted text-sm leading-relaxed mb-6">
-            Your score builds as you post. Start publishing via Pulse and it populates automatically.
-          </p>
-          <Link
-            href="/composer"
-            className="inline-flex items-center gap-2 rounded-full bg-primary-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-600 transition-colors"
-          >
-            Compose a post →
-          </Link>
-          <p className="mt-4 text-xs text-text-muted">
-            Or{" "}
-            <Link href="/post-history" className="text-primary-500 hover:underline">
-              log a past post
-            </Link>{" "}
-            to seed your score.
-          </p>
+        <div className="max-w-lg mx-auto">
+          <EmptyState
+            icon={Gauge}
+            title="No score yet"
+            description="Your score builds as you post: how often, how many people see it, and which accounts are connected. Post through Pulse, or log a past post, to start it."
+            action={{ label: "Compose a post", href: "/composer" }}
+            secondary={{ label: "Log a past post", href: "/post-history" }}
+          />
         </div>
 
         {/* Improvement tips — always visible when score is absent */}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { listBriefs } from "@/lib/services/briefs";
 import { listScheduledPosts } from "@/lib/services/scheduled-posts";
 import { getBrandVoice } from "@/lib/ai/brand-voice";
@@ -131,28 +132,14 @@ export default async function ContentPage({
             </div>
 
             {suggestions.length === 0 ? (
-              <div className="p-8 max-w-[560px] mx-auto">
-                <p className="text-foreground font-semibold mb-2">
-                  No briefs ready yet
-                </p>
-                <p className="text-text-muted text-sm leading-relaxed">
-                  Briefs come from your brand audit, from intel cards on the{" "}
-                  <Link
-                    href="/intel-feed"
-                    className="text-primary-500 hover:underline"
-                  >
-                    Intel Feed
-                  </Link>
-                  , or from the All Briefs tab (manual create). Re-run the
-                  audit from{" "}
-                  <Link
-                    href="/onboarding/audit"
-                    className="text-primary-500 hover:underline"
-                  >
-                    onboarding
-                  </Link>{" "}
-                  to regenerate a batch.
-                </p>
+              <div className="p-4">
+                <EmptyState
+                  icon={Sparkles}
+                  title="No post ideas ready yet"
+                  description="Ideas come from your brand audit and from competitor posts and trends in the Intel feed. Generate a batch, or write a brief yourself."
+                  action={{ label: "Get ideas from the Intel feed", href: "/intel-feed" }}
+                  secondary={{ label: "Re-run the brand audit", href: "/onboarding/audit" }}
+                />
               </div>
             ) : (
               <AIContentClient tenantSlug={tenantSlug} briefs={suggestions} />

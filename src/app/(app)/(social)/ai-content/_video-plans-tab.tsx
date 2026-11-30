@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useState, useTransition } from "react";
 import {
   Copy,
@@ -131,12 +132,13 @@ export function VideoPlansTab({
       </div>
 
       {visible.length === 0 ? (
-        <div className="bg-card rounded-xl border border-border/50 p-8 text-center">
-          <p className="text-foreground font-semibold mb-1">No plans yet</p>
-          <p className="text-text-muted text-sm">
-            Click &ldquo;Generate 3&rdquo; to draft your first batch.
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon={Film}
+          title="No video plans yet"
+          description="A plan is a short video worked out for you: the hook, the shots and the caption, ready to film on a phone."
+          action={{ label: "Plan 3 videos", onClick: onGenerate }}
+        />
       ) : (
         <div className="space-y-4">
           {visible.map((plan) => (

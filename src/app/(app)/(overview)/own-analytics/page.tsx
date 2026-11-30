@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/ui/EmptyState";
+import { BarChart3 } from "lucide-react";
 import { getCurrentTenant } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listOwnMetrics, listImportSessions } from "@/lib/services/own-metrics";
@@ -57,10 +59,12 @@ export default async function OwnAnalyticsPage() {
           isOwner={tenant?.role === "owner"}
         />
       ) : (
-        <div className="rounded-2xl border border-dashed border-border/50 p-16 text-center">
-          <p className="text-sm font-medium text-foreground mb-1">No data yet</p>
-          <p className="text-xs text-text-muted">Upload a ZIP or CSV above to get started.</p>
-        </div>
+        <EmptyState
+          icon={BarChart3}
+          title="No analytics yet"
+          description="Import your Instagram, TikTok or LinkedIn export (the ZIP the app emails you) or a CSV. Pulse charts reach, saves and your top posts from it."
+          secondary={{ label: "Connect accounts for automatic stats", href: "/settings/social-publishing" }}
+        />
       )}
     </div>
   );

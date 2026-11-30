@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Settings } from "lucide-react";
+import { MessagesSquare, Radar, Settings } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { AddPostModal } from "@/components/intelligence/AddPostModal";
 import { IntelCard } from "@/components/intelligence/IntelCard";
 import { XSignalCard } from "@/components/intelligence/XSignalCard";
@@ -117,23 +118,21 @@ export function IntelFeedTabs({ feed, xSignals, competitors, tenantSlug, trends 
       {tab === "competitors" && (
         <>
           {feed.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-12 text-center">
-              <p
-                className="text-base text-gray-1100 dark:text-foreground mb-1"
-                style={{ fontFamily: "'Satoshi-700', var(--font-sans)" }}
-              >
-                No competitor posts yet
-              </p>
-              <p className="text-sm text-text-muted mb-4">
-                Add a competitor post and get AI-powered strategic analysis.
-              </p>
-              <button
-                onClick={() => setShowModal(true)}
-                className="inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 transition-colors"
-              >
-                Add your first post
-              </button>
-            </div>
+            competitors.length === 0 ? (
+              <EmptyState
+                icon={Radar}
+                title="No competitors to watch yet"
+                description="Add the brands you compete with first. Then save their posts here and Pulse explains what worked and how to answer it."
+                action={{ label: "Add a competitor", href: "/competition" }}
+              />
+            ) : (
+              <EmptyState
+                icon={Radar}
+                title="No competitor posts yet"
+                description="Paste a competitor's post and Pulse breaks down why it worked and what you could post in reply."
+                action={{ label: "Add a competitor post", onClick: () => setShowModal(true) }}
+              />
+            )
           ) : (
             <div className="space-y-4">
               {feed.map((card) => (
@@ -155,25 +154,12 @@ export function IntelFeedTabs({ feed, xSignals, competitors, tenantSlug, trends 
       {tab === "x_signals" && (
         <>
           {visibleXSignals.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border p-12 text-center">
-              <p
-                className="text-base text-gray-1100 dark:text-foreground mb-1"
-                style={{ fontFamily: "'Satoshi-700', var(--font-sans)" }}
-              >
-                No X signals yet
-              </p>
-              <p className="text-sm text-text-muted mb-4">
-                Configure your keywords and accounts — Pulse scans X 4× a day
-                and surfaces relevant conversations here.
-              </p>
-              <Link
-                href="/settings/x-listening"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 transition-colors"
-              >
-                <Settings size={14} />
-                Set up X listening
-              </Link>
-            </div>
+            <EmptyState
+              icon={MessagesSquare}
+              title="No X conversations yet"
+              description="Choose the keywords and accounts to follow. Pulse checks X four times a day and brings the conversations worth joining here."
+              action={{ label: "Set up X listening", href: "/settings/x-listening" }}
+            />
           ) : (
             <>
               <GrowthGuide />

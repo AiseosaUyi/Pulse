@@ -79,16 +79,6 @@ export default async function VaultSavedPage() {
         }))}
       />
 
-      {saved.length === 0 && trends.length === 0 && (
-        <div className="mt-6 bg-card rounded-2xl border border-dashed border-border p-8 text-center">
-          <p className="text-foreground font-semibold mb-1">Vault is empty</p>
-          <p className="text-text-muted text-sm max-w-[480px] mx-auto">
-            Paste a TikTok, Instagram, or YouTube link above to save it here.
-            Or approve intel cards and trends — they can be saved into the
-            vault in one click.
-          </p>
-        </div>
-      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, FileText, BarChart3 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getCurrentTenant } from "@/lib/auth";
 import { deriveSEOMetrics, getKeywordRankings } from "@/lib/services/seo";
 import { listBlogPosts } from "@/lib/services/blog-posts";
@@ -98,11 +99,14 @@ export default async function SEODashboardPage() {
             </Link>
           </div>
           {topKeywords.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="text-sm text-foreground font-medium">No keywords tracked yet</p>
-              <p className="text-text-secondary text-xs mt-1">
-                Click &ldquo;Track Keyword&rdquo; to start monitoring positions.
-              </p>
+            <div className="p-4">
+              <EmptyState
+                compact
+                icon={Search}
+                title="No keywords tracked yet"
+                description="Add the searches you want to rank for, like “school fees software” or “study abroad loan”. Pulse checks where you rank every week."
+                action={{ label: "Track a keyword", href: "/seo-tracker/keywords" }}
+              />
             </div>
           ) : (
             <table className="w-full">
@@ -167,11 +171,14 @@ export default async function SEODashboardPage() {
             </Link>
           </div>
           {recentPosts.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="text-sm text-foreground font-medium">No blog posts yet</p>
-              <p className="text-text-secondary text-xs mt-1">
-                Head to <Link href="/seo-tracker/blog-writer" className="text-primary-500 hover:underline">Blog Writer</Link> to generate your first draft.
-              </p>
+            <div className="p-4">
+              <EmptyState
+                compact
+                icon={FileText}
+                title="No blog posts yet"
+                description="Two posts a week answering real questions brings people from Google for years. The blog writer drafts one from a keyword."
+                action={{ label: "Write the first post", href: "/seo-tracker/blog-writer" }}
+              />
             </div>
           ) : (
             <div className="divide-y divide-border/30">
