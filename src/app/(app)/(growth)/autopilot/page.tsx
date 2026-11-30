@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Mail } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getCurrentUser, requireTenantRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMailbox } from "@/lib/outreach-autopilot/mailbox";
@@ -120,13 +122,13 @@ export default async function AutopilotPage() {
             {mailbox.lastError && <p className="text-red-600">Last problem: {mailbox.lastError}</p>}
           </div>
         ) : (
-          <p className="text-sm text-gray-1000 dark:text-text-muted">
-            No mailbox yet.{" "}
-            <Link href="/settings/outreach" className="text-primary-500 underline">
-              Set up the sending mailbox
-            </Link>{" "}
-            to turn Autopilot on.
-          </p>
+          <EmptyState
+            compact
+            icon={Mail}
+            title="No sending mailbox yet"
+            description="Autopilot drafts first emails and follow-ups to your leads, you approve them, and they go out from your own address. It needs that mailbox first."
+            action={{ label: "Set up the mailbox", href: "/settings/outreach" }}
+          />
         )}
         <div className="flex items-center gap-3">
           {mailbox && canManage && <AutopilotToggle enabled={mailbox.enabled} />}

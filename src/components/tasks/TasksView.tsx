@@ -193,6 +193,7 @@ export function TasksView({
       {/* Tab Panels */}
       {currentTab === "today" && (
         <TodayTab
+          onCreateTask={handleOpenCreate}
           overdueOccurrences={overdueOccurrences}
           todayOccurrences={todayOccurrences}
           people={people}
@@ -207,6 +208,7 @@ export function TasksView({
 
       {currentTab === "workflow" && (
         <WorkflowTab
+          onCreateTask={handleOpenCreate}
           occurrences={workflowOccurrences}
           people={people}
           userPersonIds={userPersonIds}

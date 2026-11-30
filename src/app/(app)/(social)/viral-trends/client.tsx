@@ -1,5 +1,7 @@
 "use client";
 
+import { TrendingUp } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -68,16 +70,17 @@ export function ViralTrendsClient({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {trends.length === 0 ? (
+        <EmptyState
+          icon={TrendingUp}
+          title="No trends tracked yet"
+          description="Seen a post blowing up that fits us? Add it and Pulse explains why it took off and how we could do our own version."
+          action={{ label: "Add a trend", onClick: () => setAdding(true) }}
+        />
+      ) : filtered.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <h3 className="text-foreground font-semibold mb-1">
-            {trends.length === 0 ? "No trends tracked yet" : "Nothing here"}
-          </h3>
-          <p className="text-text-muted text-sm">
-            {trends.length === 0
-              ? "Spot a viral post? Tap 'Add trend' to paste the details and get AI analysis."
-              : "Try a different filter."}
-          </p>
+          <h3 className="text-foreground font-semibold mb-1">Nothing here</h3>
+          <p className="text-text-muted text-sm">Try a different filter.</p>
         </div>
       ) : (
         <div className="space-y-4">

@@ -5,7 +5,8 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,
 } from "recharts";
-import { ExternalLink, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { BarChart3, ExternalLink, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { EmptyState as SharedEmptyState } from "@/components/ui/EmptyState";
 import type { OwnPostMetric, OwnMetricsPlatform } from "@/lib/types/own-metrics";
 
 /* ── helpers ── */
@@ -431,9 +432,11 @@ export function LinkedInAnalytics({ posts }: { posts: OwnPostMetric[] }) {
 /* ── empty state ── */
 function EmptyState({ platform }: { platform: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center">
-      <p className="text-sm font-medium text-foreground">{platform} — no data yet</p>
-      <p className="text-xs text-text-muted mt-1">Upload your {platform} data export or a CSV from your analytics dashboard.</p>
-    </div>
+    <SharedEmptyState
+      compact
+      icon={BarChart3}
+      title={`No ${platform} data yet`}
+      description={`Import your ${platform} data export or a CSV from its analytics page, using Import data at the top.`}
+    />
   );
 }

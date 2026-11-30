@@ -1,3 +1,5 @@
+import { Swords } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { getCurrentTenant } from "@/lib/auth";
 import { getCompetitors } from "@/lib/services/intelligence";
@@ -39,12 +41,13 @@ export default async function CompetitionPage() {
       </div>
 
       {competitors.length === 0 ? (
-        <div className="bg-card rounded-xl border border-border/50 p-10 text-center">
-          <p className="text-sm text-foreground font-medium">No competitors yet</p>
-          <p className="text-text-secondary text-xs mt-1">
-            Click &ldquo;Add Competitor&rdquo; to start tracking rivals and opportunities.
-          </p>
-        </div>
+        <EmptyState
+          icon={Swords}
+          title="No competitors yet"
+          description="Add the brands your customers compare you with. Pulse tracks what they post and where you can stand apart."
+        >
+          <AddCompetitorButton />
+        </EmptyState>
       ) : (
         <div className="space-y-6">
           {competitors.map((comp) => (

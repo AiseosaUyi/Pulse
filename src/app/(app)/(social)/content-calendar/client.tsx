@@ -21,6 +21,7 @@ import {
   ExternalLink,
   Plus,
   Trash2,
+  CalendarDays,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -483,11 +484,16 @@ export default function ContentCalendarClient({
 
       {openCount === 0 && (
         <div className="mb-6 rounded-2xl border border-border bg-card p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary-50 dark:bg-primary-500/10 flex items-center justify-center shrink-0">
+              <CalendarDays size={18} className="text-primary-500" aria-hidden />
+            </div>
+            <div>
             <p className="text-sm font-semibold text-foreground mb-1">Nothing queued right now</p>
             <p className="text-sm text-text-secondary">
               Generate your next batch whenever you&apos;re ready to figure out what to film.
             </p>
+            </div>
           </div>
           <Button size="sm" onClick={handleGenerate} disabled={generating} className="gap-1.5 shrink-0">
             {generating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}

@@ -5,6 +5,8 @@
 // for operators who still log spend by hand.
 
 import Link from "next/link";
+import { Megaphone } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { getCurrentTenant } from "@/lib/auth";
 import { getCampaigns, summarize } from "@/lib/services/campaigns";
@@ -119,23 +121,13 @@ export default async function AdsTrackerPage() {
         </div>
 
         {campaigns.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-6">
-            <p className="text-sm text-foreground font-medium mb-1">
-              No campaigns logged yet
-            </p>
-            <p className="text-text-secondary text-xs leading-relaxed">
-              This is optional — only log here if you want cross-campaign ROAS
-              in one view. For per-ad creative critique, use the AI Creative
-              Critic above — it doesn&apos;t need anything stored.
-            </p>
-            <p className="text-text-secondary text-xs leading-relaxed mt-2">
-              Or connect a real Meta/TikTok ad account in{" "}
-              <Link href="/settings/integrations" className="text-primary-500 hover:underline">
-                Settings → Integrations
-              </Link>{" "}
-              and skip logging by hand entirely.
-            </p>
-          </div>
+          <EmptyState
+            compact
+            icon={Megaphone}
+            title="No campaigns logged yet"
+            description="Optional. Log campaigns here to see return on ad spend across them in one place, or connect your Meta or TikTok ad account and skip typing them in."
+            action={{ label: "Connect an ad account", href: "/settings/integrations" }}
+          />
         ) : (
           <div className="overflow-x-auto -mx-5 md:mx-0">
             <div className="rounded-xl border border-border/50 overflow-hidden min-w-[720px] md:min-w-0">

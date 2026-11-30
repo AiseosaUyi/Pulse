@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { FileText } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { BriefCard } from "@/components/briefs/BriefCard";
 import type { ContentBrief, ContentBriefStatus } from "@/lib/types/intelligence";
 
@@ -84,7 +86,14 @@ export function ContentBriefsClient({ briefs, tenantSlug, hasVoice }: Props) {
         )}
       </div>
 
-      {filtered.length === 0 ? (
+      {briefs.length === 0 ? (
+        <EmptyState
+          icon={FileText}
+          title="No content briefs yet"
+          description="A brief turns a competitor post or a trend into a ready plan: the angle, the hook and the caption. Make one from any post in the Intel feed."
+          action={{ label: "Open the Intel feed", href: "/intel-feed" }}
+        />
+      ) : filtered.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
           <h3 className="text-foreground font-semibold mb-1">
             {filter === "all" && !showDismissed

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { APP_TIME_ZONE } from "@/lib/utils/format";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Clock, CheckCircle2, AlertCircle, Loader2, ExternalLink, X, PenLine } from "lucide-react";
@@ -90,20 +91,20 @@ export default function ScheduleClient({ initialPosts }: { initialPosts: Post[] 
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-10 text-center">
-          <CalendarClock size={32} className="mx-auto mb-3 text-text-muted opacity-40" />
-          <p className="text-sm font-medium text-foreground">No {filter === "all" ? "" : filter} posts yet.</p>
-          <p className="mt-1 text-xs text-text-muted opacity-70">
-            Draft something and schedule it from the Composer.
-          </p>
-          <Link
-            href="/composer"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-4 py-2 text-sm font-medium text-white hover:bg-primary-600 transition-colors"
-          >
-            <PenLine size={14} />
-            Compose a post
-          </Link>
-        </div>
+        filter === "all" ? (
+          <EmptyState
+            icon={CalendarClock}
+            title="Nothing scheduled yet"
+            description="Write a post in the Composer and pick a time. It posts by itself to every account you've connected."
+            action={{ label: "Compose a post", href: "/composer" }}
+            secondary={{ label: "Connect your accounts", href: "/settings/social-publishing" }}
+          />
+        ) : (
+          <div className="rounded-2xl border border-border bg-card p-10 text-center">
+            <p className="text-sm font-medium text-foreground">No {filter} posts.</p>
+            <p className="mt-1 text-xs text-text-muted">Try another filter.</p>
+          </div>
+        )
       ) : (
         <div className="flex flex-col gap-3">
           {filtered.map((post) => {

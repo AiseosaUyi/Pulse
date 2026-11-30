@@ -1,3 +1,5 @@
+import { CalendarRange } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { WeeklyDigest as WeeklyDigestType } from "@/lib/types/intelligence";
 
 interface WeeklyDigestProps {
@@ -13,11 +15,13 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
         <h2 className="text-sm font-semibold uppercase tracking-[0.05em] text-text-muted mb-4">
           Weekly Digest
         </h2>
-        <div className="bg-card rounded-lg border border-border/50 p-4 text-center">
-          <p className="text-sm text-text-muted">
-            Not enough data for a digest yet. Add more competitor activity to unlock weekly insights.
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon={CalendarRange}
+          title="No weekly digest yet"
+          description="Once a few competitor posts are saved, Pulse sums up the week's moves every Monday."
+          action={{ label: "Add a competitor", href: "/competition" }}
+        />
       </div>
     );
   }

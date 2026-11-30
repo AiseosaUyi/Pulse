@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import {
+  ListTodo,
   Flame,
   CheckCircle2,
   Clock,
@@ -15,6 +16,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/Toaster";
 import type { TaskOccurrence, TeamPerson } from "@/lib/types/tasks";
@@ -26,6 +28,7 @@ import {
 } from "@/lib/actions/tasks";
 
 interface TodayTabProps {
+  onCreateTask?: () => void;
   overdueOccurrences: TaskOccurrence[];
   todayOccurrences: TaskOccurrence[];
   people: TeamPerson[];
@@ -38,6 +41,7 @@ interface TodayTabProps {
 }
 
 export function TodayTab({
+  onCreateTask,
   overdueOccurrences,
   todayOccurrences,
   people,
@@ -149,12 +153,20 @@ export function TodayTab({
           </div>
         </div>
 
-        {pendingToday.length === 0 ? (
+        {pendingToday.length === 0 && doneToday.length === 0 && filteredOverdue.length === 0 ? (
+          <EmptyState
+            icon={ListTodo}
+            title="No tasks yet"
+            description="Give each person their daily and weekly jobs here, like posting stories or following up leads. Done, late and missed tasks show up as streaks."
+            action={onCreateTask ? { label: "Create the first task", onClick: onCreateTask } : undefined}
+            secondary={{ label: "See the workflow board", href: "/tasks?tab=workflow" }}
+          />
+        ) : pendingToday.length === 0 ? (
           <div className="p-8 rounded-2xl border border-dashed border-border bg-card text-center space-y-2">
             <CheckCircle2 size={32} className="mx-auto text-success-500/80" />
             <h3 className="text-sm font-semibold text-foreground">Nothing due today</h3>
             <p className="text-xs text-text-muted max-w-sm mx-auto">
-              All tasks for this view have been completed or excused. Keep the streak going!
+              Everything for today is done or excused. Keep the streak going!
             </p>
           </div>
         ) : (

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { ExternalLink, FileVideo, ImageIcon } from "lucide-react";
 import { useDialogs } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/components/ui/Toaster";
 import {
   deleteContentItem,
@@ -86,13 +87,12 @@ export function ContentTable({
 
   if (visibleItems.length === 0) {
     return (
-      <div className="bg-card border border-dashed border-border rounded-2xl p-10 text-center">
-        <p className="text-foreground font-semibold mb-1">No content yet</p>
-        <p className="text-text-muted text-sm">
-          Drag files into the upload zone above, or paste a Drive link to
-          import existing content.
-        </p>
-      </div>
+      <EmptyState
+        icon={FileVideo}
+        title="No content in the pipeline yet"
+        description="Drop photos and videos into the upload box above, or paste a Google Drive link to bring in what the team already made. Each item then moves from draft to posted here."
+        secondary={{ label: "Plan posts in the Composer", href: "/composer" }}
+      />
     );
   }
 
