@@ -106,6 +106,8 @@ function TaskDrawerForm({
     task?.metricTarget !== null && task?.metricTarget !== undefined ? String(task?.metricTarget) : ""
   );
   const [tags, setTags] = useState<string[]>(task?.tags ?? []);
+  const [needsApproval, setNeedsApproval] = useState<boolean>(task?.needsApproval ?? false);
+  const [watcherPersonIds, setWatcherPersonIds] = useState<string[]>(task?.watcherPersonIds ?? []);
   const [tagInput, setTagInput] = useState("");
   const [checklist, setChecklist] = useState<string[]>(
     task?.checklist ? task.checklist.map((c) => c.label) : []
@@ -173,6 +175,8 @@ function TaskDrawerForm({
           metricLabel: metricLabel.trim() || null,
           metricTarget: parsedTarget,
           tags,
+          needsApproval,
+          watcherPersonIds,
           checklist,
         };
 
@@ -204,6 +208,8 @@ function TaskDrawerForm({
           metricLabel: metricLabel.trim() || null,
           metricTarget: parsedTarget,
           tags,
+          needsApproval,
+          watcherPersonIds,
           checklist,
         };
 
@@ -798,6 +804,58 @@ function TaskDrawerForm({
                     </Button>
                   </div>
                 </div>
+
+                {/* Approval & watchers */}
+                <div className="space-y-3 pt-4 border-t border-border">
+                  <label className="text-xs font-semibold text-foreground uppercase tracking-wider block">
+                    Approval and watchers
+                  </label>
+                  <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={needsApproval}
+                      onChange={(e) => setNeedsApproval(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Needs approval before it&apos;s done
+                      <span className="block text-text-muted">
+                        Moving it to Done sends it to In review and emails the approvers.
+                      </span>
+                    </span>
+                  </label>
+                  <div>
+                    <p className="text-xs text-text-muted mb-1.5">
+                      Watchers get an email when someone comments or it moves.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {people
+                        .filter((p) => p.active && p.id !== ownerPersonId)
+                        .map((p) => {
+                          const on = watcherPersonIds.includes(p.id);
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() =>
+                                setWatcherPersonIds(
+                                  on ? watcherPersonIds.filter((x) => x !== p.id) : [...watcherPersonIds, p.id]
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-full text-xs border ${
+                                on
+                                  ? "bg-primary-500 text-white border-primary-500"
+                                  : "bg-muted text-foreground border-border hover:border-primary-500"
+                              }`}
+                            >
+                              {p.name}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                </div>
               </>
             ) : (
               /* History & Comments Tab */
@@ -837,7 +895,7 @@ function TaskDrawerForm({
                           handleAddComment();
                         }
                       }}
-                      placeholder="Add a comment or feedback..."
+                      placeholder="Add a comment. Type @name to notify someone."
                       className="text-xs"
                     />
                     <Button size="sm" onClick={handleAddComment} disabled={!newComment.trim() || isPending}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -9,10 +9,12 @@ import {
   Flame,
   FileSpreadsheet,
   CalendarOff,
+  Columns3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TodayTab } from "./TodayTab";
 import { BoardTab } from "./BoardTab";
+import { WorkflowTab } from "./WorkflowTab";
 import { StreaksTab } from "./StreaksTab";
 import { StandupTab } from "./StandupTab";
 import { TaskDrawer } from "./TaskDrawer";
@@ -31,6 +33,11 @@ interface TasksViewProps {
   overdueOccurrences: TaskOccurrence[];
   todayOccurrences: TaskOccurrence[];
   boardOccurrences: TaskOccurrence[];
+  workflowOccurrences: TaskOccurrence[];
+  approverPersonIds: string[];
+  userPersonIds: string[];
+  isApprover: boolean;
+  focusTaskId?: string | null;
   streakGroups: PersonStreakGroup[];
   breaches: TaskOccurrence[];
   standupReport: StandupReport;
@@ -46,6 +53,11 @@ export function TasksView({
   overdueOccurrences,
   todayOccurrences,
   boardOccurrences,
+  workflowOccurrences,
+  approverPersonIds,
+  userPersonIds,
+  isApprover,
+  focusTaskId,
   streakGroups,
   breaches,
   standupReport,
@@ -98,8 +110,22 @@ export function TasksView({
     }
   };
 
+  // Email links open /tasks?tab=workflow&task=<id>: open that task's drawer once.
+  useEffect(() => {
+    if (!focusTaskId) return;
+    const occ =
+      workflowOccurrences.find((o) => o.taskId === focusTaskId) ??
+      boardOccurrences.find((o) => o.taskId === focusTaskId);
+    if (occ?.task) {
+      setEditingTask(occ.task);
+      setIsDrawerOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTaskId]);
+
   const tabs = [
     { id: "today", label: "Today", icon: CalendarCheck },
+    { id: "workflow", label: "Workflow", icon: Columns3 },
     { id: "board", label: "Board", icon: LayoutGrid },
     { id: "streaks", label: "Streaks & Breaches", icon: Flame },
     { id: "standup", label: "Standup Report", icon: FileSpreadsheet },
@@ -176,6 +202,18 @@ export function TasksView({
           onSelectPerson={setSelectedPersonId}
           onEditTask={handleOpenEditFromOccurrence}
           streaksByTaskId={streaksByTaskId}
+        />
+      )}
+
+      {currentTab === "workflow" && (
+        <WorkflowTab
+          occurrences={workflowOccurrences}
+          people={people}
+          userPersonIds={userPersonIds}
+          approverPersonIds={approverPersonIds}
+          isApprover={isApprover}
+          isAdmin={isAdmin}
+          onOpenTask={handleOpenEditFromOccurrence}
         />
       )}
 

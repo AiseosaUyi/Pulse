@@ -21,6 +21,8 @@ import {
   uncompleteOccurrence,
   updateTask,
 } from "@/lib/services/tasks";
+import { personIdsForUser, sendTaskEmail } from "@/lib/tasks/notify";
+import { commentRecipients, parseMentions } from "@/lib/tasks/workflow";
 
 function checkIsAdmin(role: string): boolean {
   return role === "owner" || role === "admin";
@@ -58,6 +60,7 @@ export async function createTaskAction(input: CreateTaskInput) {
 
   try {
     const task = await createTask(supabase, tenantSlug, input, user.id);
+    await notifyAssigned(supabase, tenantSlug, user.id, task.id, task.title, task.ownerPersonId, task.dueDate);
     revalidatePath("/tasks");
     revalidatePath("/dashboard");
     return { success: true, task };
@@ -107,6 +110,9 @@ export async function updateTaskAction(taskId: string, input: UpdateTaskInput) {
 
   try {
     const task = await updateTask(supabase, tenantSlug, taskId, input, user.id);
+    if (input.ownerPersonId && input.ownerPersonId !== existing.ownerPersonId) {
+      await notifyAssigned(supabase, tenantSlug, user.id, task.id, task.title, input.ownerPersonId, task.dueDate);
+    }
     revalidatePath("/tasks");
     revalidatePath("/dashboard");
     return { success: true, task };
@@ -258,6 +264,7 @@ export async function addCommentAction(
       author: user.id,
       body: commentBody,
     });
+    await notifyComment(supabase, currentTenant.slug, user.id, taskId, occurrenceId, comment.id, commentBody);
     revalidatePath("/tasks");
     return { success: true, comment };
   } catch (err: unknown) {
@@ -432,4 +439,87 @@ export async function getSignedProofViewUrlAction(path: string) {
   }
 
   return { success: true, signedUrl: data.signedUrl };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Email notifications (lib/tasks/notify.ts). Best-effort: never fail the action.
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function notifyAssigned(
+  admin: ReturnType<typeof createAdminClient>,
+  tenantSlug: string,
+  actorUserId: string,
+  taskId: string,
+  title: string,
+  ownerPersonId: string | null | undefined,
+  dueDate: string | null
+) {
+  if (!ownerPersonId) return;
+  try {
+    const actorPersonIds = await personIdsForUser(admin, tenantSlug, actorUserId);
+    if (actorPersonIds.includes(ownerPersonId)) return; // you assigned it to yourself
+    const { data: actor } = actorPersonIds.length
+      ? await admin.from("team_people").select("name").eq("id", actorPersonIds[0]).single()
+      : { data: null };
+    await sendTaskEmail(admin, {
+      kind: "assigned",
+      tenantSlug,
+      taskId,
+      recipientPersonIds: [ownerPersonId],
+      taskTitle: title,
+      headline: `${(actor?.name as string) || "Someone"} gave you this task.`,
+      facts: dueDate ? [`Due: ${dueDate}`] : [],
+      dedupeKey: `${taskId}:assigned:${ownerPersonId}:${Date.now()}`,
+    });
+  } catch (err) {
+    console.error("notifyAssigned failed:", err);
+  }
+}
+
+async function notifyComment(
+  admin: ReturnType<typeof createAdminClient>,
+  tenantSlug: string,
+  authorUserId: string,
+  taskId: string,
+  occurrenceId: string | null,
+  commentId: string,
+  body: string
+) {
+  try {
+    const [{ data: task }, { data: people }, authorPersonIds] = await Promise.all([
+      admin
+        .from("tasks")
+        .select("title, owner_person_id, created_by, watcher_person_ids")
+        .eq("id", taskId)
+        .eq("tenant_slug", tenantSlug)
+        .single(),
+      admin.from("team_people").select("id, name, user_id").eq("tenant_slug", tenantSlug).eq("active", true),
+      personIdsForUser(admin, tenantSlug, authorUserId),
+    ]);
+    if (!task) return;
+    const roster = (people ?? []).map((p) => ({ id: p.id as string, name: p.name as string, userId: p.user_id as string | null }));
+    const mentionIds = parseMentions(body, roster);
+    if (mentionIds.length > 0) {
+      await admin.from("task_comments").update({ mention_person_ids: mentionIds }).eq("id", commentId);
+    }
+    const creatorPersonId = roster.find((p) => p.userId && p.userId === task.created_by)?.id ?? null;
+    const authorPersonId = authorPersonIds[0] ?? null;
+    const { mention, comment } = commentRecipients({
+      authorPersonId,
+      ownerPersonId: task.owner_person_id as string | null,
+      creatorPersonId,
+      watcherPersonIds: (task.watcher_person_ids as string[]) ?? [],
+      mentionPersonIds: mentionIds,
+    });
+    const authorName = roster.find((p) => p.id === authorPersonId)?.name ?? "Someone";
+    const common = { tenantSlug, taskId, occurrenceId, taskTitle: task.title as string, quote: body, excludePersonIds: authorPersonIds };
+    if (mention.length) {
+      await sendTaskEmail(admin, { ...common, kind: "mention", recipientPersonIds: mention, headline: `${authorName} mentioned you in a comment.`, dedupeKey: `${commentId}:mention` });
+    }
+    if (comment.length) {
+      await sendTaskEmail(admin, { ...common, kind: "comment", recipientPersonIds: comment, headline: `${authorName} commented.`, dedupeKey: `${commentId}:comment` });
+    }
+  } catch (err) {
+    console.error("notifyComment failed:", err);
+  }
 }

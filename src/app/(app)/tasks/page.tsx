@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getTaskApproverPersonIds, personIdsForUser } from "@/lib/tasks/notify";
+import { isApproverFor } from "@/lib/tasks/workflow";
 import {
   getBreaches,
   getOccurrencesForDate,
@@ -20,6 +23,7 @@ import type {
   ProofRequired,
   LinkedType,
   TaskStatus,
+  WorkStatus,
 } from "@/lib/types/tasks";
 
 export const metadata = {
@@ -27,7 +31,7 @@ export const metadata = {
 };
 
 export default async function TasksPage(props: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; task?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const currentTenant = await getCurrentTenant();
@@ -40,6 +44,7 @@ export default async function TasksPage(props: {
   const tenantSlug = currentTenant.slug;
   const isAdmin = currentTenant.role === "owner" || currentTenant.role === "admin";
   const supabase = await createClient();
+  const admin = createAdminClient();
 
   const timezone = await getTenantTimezone(supabase, tenantSlug);
   const todayStr = getTenantToday(timezone);
@@ -73,7 +78,79 @@ export default async function TasksPage(props: {
   const boardEnd = addDays(todayStr, 7);
   const { data: boardRaw } = await supabase
     .from("task_occurrences")
-    .select(`
+    .select(`${OCC_SELECT}`)
+    .eq("tenant_slug", tenantSlug)
+    .gte("occurs_on", boardStart)
+    .lte("occurs_on", boardEnd)
+    .neq("status", "skipped");
+
+  const boardOccurrences = (boardRaw ?? []).map((r) => mapOccRow(r as Record<string, unknown>, tenantSlug));
+
+  // Workflow board: every open one-off task (any date) plus one-offs done in the last 7 days.
+  const [{ data: openRaw }, { data: doneRaw }] = await Promise.all([
+    supabase
+      .from("task_occurrences")
+      .select(OCC_SELECT.replace("tasks (", "tasks!inner ("))
+      .eq("tenant_slug", tenantSlug)
+      .eq("tasks.kind", "one_off")
+      .eq("tasks.status", "active")
+      .in("status", ["pending", "missed"])
+      .order("occurs_on", { ascending: true })
+      .limit(400),
+    supabase
+      .from("task_occurrences")
+      .select(OCC_SELECT.replace("tasks (", "tasks!inner ("))
+      .eq("tenant_slug", tenantSlug)
+      .eq("tasks.kind", "one_off")
+      .eq("status", "done")
+      .gte("completed_at", new Date(Date.now() - 7 * 86400000).toISOString())
+      .order("completed_at", { ascending: false })
+      .limit(100),
+  ]);
+  const workflowOccurrences = [...(openRaw ?? []), ...(doneRaw ?? [])].map((r) =>
+    mapOccRow(r as unknown as Record<string, unknown>, tenantSlug)
+  );
+
+  const [approverPersonIds, userPersonIds] = await Promise.all([
+    getTaskApproverPersonIds(admin, tenantSlug),
+    personIdsForUser(admin, tenantSlug, user.id),
+  ]);
+  const isApprover = isApproverFor({ approverPersonIds, userPersonIds, role: currentTenant.role });
+
+  // Streaks lookup by taskId
+  const streaksByTaskId: Record<string, number> = {};
+  for (const g of streakGroups) {
+    for (const t of g.tasks) {
+      streaksByTaskId[t.task.id] = t.currentStreak;
+    }
+  }
+
+  return (
+    <div className="p-4 md:p-8 max-w-[1200px]">
+      <TasksView
+        initialTab={searchParams.tab || "today"}
+        people={people}
+        overdueOccurrences={overdueOccurrences}
+        todayOccurrences={todayOccurrences}
+        boardOccurrences={boardOccurrences as TaskOccurrence[]}
+        workflowOccurrences={workflowOccurrences}
+        approverPersonIds={approverPersonIds}
+        userPersonIds={userPersonIds}
+        isApprover={isApprover}
+        focusTaskId={searchParams.task ?? null}
+        streakGroups={streakGroups}
+        breaches={breaches}
+        standupReport={standupReport}
+        streaksByTaskId={streaksByTaskId}
+        isAdmin={isAdmin}
+        currentUserId={user.id}
+        tenantSlug={tenantSlug}
+      />
+    </div>
+  );
+}
+
+const OCC_SELECT = `
       id,
       tenant_slug,
       task_id,
@@ -90,6 +167,9 @@ export default async function TasksPage(props: {
       metric_value,
       excused_by,
       excused_reason,
+      work_status,
+      approved_by,
+      approved_at,
       created_at,
       tasks (
         id,
@@ -112,6 +192,8 @@ export default async function TasksPage(props: {
         metric_label,
         metric_target,
         tags,
+        needs_approval,
+        watcher_person_ids,
         linked_type,
         linked_id,
         status,
@@ -123,13 +205,14 @@ export default async function TasksPage(props: {
         id,
         name
       )
-    `)
-    .eq("tenant_slug", tenantSlug)
-    .gte("occurs_on", boardStart)
-    .lte("occurs_on", boardEnd)
-    .neq("status", "skipped");
+    `;
 
-  const boardOccurrences = (boardRaw ?? []).map((r) => {
+// The joined owner is a partial TeamPerson (id and name only), as before this refactor.
+function mapOccRow(r: Record<string, unknown>, tenantSlug: string): TaskOccurrence {
+  return mapOccRowLoose(r, tenantSlug) as TaskOccurrence;
+}
+
+function mapOccRowLoose(r: Record<string, unknown>, tenantSlug: string) {
     const taskRaw = r.tasks as unknown as Record<string, unknown> | null;
     const ownerRaw = r.team_people as unknown as Record<string, unknown> | null;
     return {
@@ -149,6 +232,9 @@ export default async function TasksPage(props: {
       metricValue: r.metric_value !== null ? Number(r.metric_value) : null,
       excusedBy: (r.excused_by as string) ?? null,
       excusedReason: (r.excused_reason as string) ?? null,
+      workStatus: ((r.work_status as WorkStatus) ?? "todo"),
+      approvedBy: (r.approved_by as string) ?? null,
+      approvedAt: (r.approved_at as string) ?? null,
       createdAt: r.created_at as string,
       checks: [],
       owner: ownerRaw
@@ -188,37 +274,11 @@ export default async function TasksPage(props: {
             status: (taskRaw.status as TaskStatus) ?? "active",
             pausedUntil: (taskRaw.paused_until as string) ?? null,
             tags: (taskRaw.tags as string[]) ?? [],
+            needsApproval: Boolean(taskRaw.needs_approval),
+            watcherPersonIds: (taskRaw.watcher_person_ids as string[]) ?? [],
             createdAt: (taskRaw.created_at as string) ?? "",
             updatedAt: (taskRaw.updated_at as string) ?? "",
           }
         : undefined,
     };
-  });
-
-  // Streaks lookup by taskId
-  const streaksByTaskId: Record<string, number> = {};
-  for (const g of streakGroups) {
-    for (const t of g.tasks) {
-      streaksByTaskId[t.task.id] = t.currentStreak;
-    }
-  }
-
-  return (
-    <div className="p-4 md:p-8 max-w-[1200px]">
-      <TasksView
-        initialTab={searchParams.tab || "today"}
-        people={people}
-        overdueOccurrences={overdueOccurrences}
-        todayOccurrences={todayOccurrences}
-        boardOccurrences={boardOccurrences as TaskOccurrence[]}
-        streakGroups={streakGroups}
-        breaches={breaches}
-        standupReport={standupReport}
-        streaksByTaskId={streaksByTaskId}
-        isAdmin={isAdmin}
-        currentUserId={user.id}
-        tenantSlug={tenantSlug}
-      />
-    </div>
-  );
 }

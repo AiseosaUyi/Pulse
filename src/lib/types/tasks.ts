@@ -7,7 +7,10 @@ export type RecurrenceFrequency = TaskRecurrence;
 export type ProofRequired = "none" | "link" | "note" | "image";
 export type TaskStatus = "active" | "paused" | "archived";
 export type OccurrenceStatus = "pending" | "done" | "missed" | "excused" | "skipped";
-export type LinkedType = "prospect" | "event" | "post" | "campaign";
+export type LinkedType = "prospect" | "event" | "post" | "campaign" | "scheduled_post";
+/** Where an open occurrence sits on the workflow board (only meaningful while status is "pending"). */
+export type WorkStatus = "todo" | "in_progress" | "in_review" | "changes_requested" | "blocked";
+export const WORK_STATUSES: WorkStatus[] = ["todo", "in_progress", "in_review", "changes_requested", "blocked"];
 
 export interface TeamPerson {
   id: string;
@@ -58,6 +61,8 @@ export interface Task {
   status: TaskStatus;
   pausedUntil: string | null; // YYYY-MM-DD
   tags: string[];
+  needsApproval?: boolean;
+  watcherPersonIds?: string[];
   createdAt: string;
   updatedAt: string;
   owner?: TeamPerson;
@@ -93,6 +98,9 @@ export interface TaskOccurrence {
   metricValue: number | null;
   excusedBy: string | null;
   excusedReason: string | null;
+  workStatus?: WorkStatus;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
   createdAt: string;
   task?: Task;
   owner?: TeamPerson;
@@ -107,6 +115,7 @@ export interface TaskComment {
   occurrenceId: string | null;
   author: string;
   body: string;
+  mentionPersonIds?: string[];
   createdAt: string;
   authorProfile?: {
     displayName: string;
@@ -231,6 +240,8 @@ export interface CreateTaskInput {
   linkedType?: LinkedType | null;
   linkedId?: string | null;
   tags?: string[];
+  needsApproval?: boolean;
+  watcherPersonIds?: string[];
   checklist?: string[]; // list of labels
 }
 
@@ -254,6 +265,8 @@ export interface UpdateTaskInput {
   linkedType?: LinkedType | null;
   linkedId?: string | null;
   tags?: string[];
+  needsApproval?: boolean;
+  watcherPersonIds?: string[];
   status?: TaskStatus;
   pausedUntil?: string | null;
   checklist?: string[]; // updated labels
