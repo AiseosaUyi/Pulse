@@ -157,6 +157,10 @@
     {
       "path": "/api/cron/queue-nudge",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/places-discovery",
+      "schedule": "0 17 * * 0"
     }
   ]
 }
