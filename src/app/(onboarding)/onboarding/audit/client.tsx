@@ -9,11 +9,23 @@
 // advanceFullAudit() between phases so the ~60s total can fit inside
 // multiple <25s function invocations under Vercel Hobby's 60s cap.
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, Globe, ArrowRight, AlertTriangle } from "lucide-react";
+import {
+  Sparkles,
+  Globe,
+  ArrowRight,
+  AlertTriangle,
+  Check,
+  Loader2,
+  Mic,
+  Users,
+  Search,
+  FileText,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import {
   startFullAudit,
   advanceFullAudit,
@@ -30,72 +42,54 @@ interface Props {
 
 type ViewPhase =
   | { kind: "idle" }
-  | { kind: "running"; live: AuditState | null }
+  | { kind: "running"; live: AuditState | null; startedAt: number; site: string }
   | { kind: "done"; state: AuditState }
   | { kind: "error"; message: string };
 
 /**
- * Display labels for each server-side phase — shown in the live
- * progress log during the run.
+ * One step per server phase, so the highlighted step is the one actually
+ * running. The server reads the site and works out the voice in the same
+ * phase ("starting" → runVoicePhase), so they are one step here.
  */
-const PHASE_STEPS: Array<{
-  key: AuditPhase | "starting";
-  label: string;
-  detail: string;
-}> = [
-  {
-    key: "starting",
-    label: "Reading your site",
-    detail: "Fetching your homepage and key pages",
-  },
-  {
-    key: "voice_done",
-    label: "Extracting your voice",
-    detail: "Finding how you sound and what you stand for",
-  },
-  {
-    key: "competitors_done",
-    label: "Identifying competitors",
-    detail: "Naming 3-5 brands you benchmark against",
-  },
-  {
-    key: "keywords_done",
-    label: "Discovering keywords",
-    detail: "15-25 SEO queries to track",
-  },
-  {
-    key: "ok",
-    label: "Drafting your first briefs",
-    detail: "5 content ideas to kick off your first month",
-  },
-];
+const STEPS = [
+  { label: "Reading your site and voice", detail: "How you sound and what you stand for", icon: Mic },
+  { label: "Finding your competitors", detail: "3 to 5 brands you are compared with", icon: Users },
+  { label: "Choosing your keywords", detail: "15 to 25 searches worth ranking for", icon: Search },
+  { label: "Drafting your first briefs", detail: "5 content ideas for your first month", icon: FileText },
+] as const;
 
-/**
- * Given the state.phase the server is currently IN, compute which UI
- * step is actively running. When the server reports phase=voice_done
- * it means voice is finished and competitors is next up — so the
- * active step is index 1 (Identifying competitors).
- */
-function activeStepIndex(phase: AuditPhase): number {
+/** Which step is running, from the phase the server last reported. */
+export function activeStepIndex(phase: AuditPhase | null): number {
   switch (phase) {
+    case null:
     case "starting":
-      return 0; // Reading site
+      return 0;
     case "voice_done":
-      return 1; // Competitors running
+      return 1;
     case "competitors_done":
-      return 2; // Keywords running
+      return 2;
     case "keywords_done":
-      return 3; // Briefs running
+      return 3;
     case "ok":
-      return PHASE_STEPS.length; // all done
+      return STEPS.length;
     case "failed":
       return -1;
   }
 }
 
+/** What the person gets, shown before they start. */
+const OUTCOMES = [
+  { icon: Mic, label: "Brand voice" },
+  { icon: Users, label: "Competitors" },
+  { icon: Search, label: "SEO keywords" },
+  { icon: FileText, label: "5 content briefs" },
+];
+
 // Cap polling to avoid runaway loops if a phase returns without
 // advancing (shouldn't happen — belts and suspenders).
 const MAX_POLL_STEPS = 8;
+
+const domainOf = (raw: string) => raw.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/.*$/, "");
 
 export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
   const router = useRouter();
@@ -106,7 +100,7 @@ export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
 
   const isRunning = view.kind === "running";
 
-  const runLoop = async (initialUrl: string) => {
+  const runLoop = async (initialUrl: string, startedAt: number, site: string) => {
     abortRef.current = false;
 
     const startRes = await startFullAudit(tenantSlug, initialUrl);
@@ -116,7 +110,7 @@ export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
     }
 
     let current: AuditState = startRes.state;
-    setView({ kind: "running", live: current });
+    setView({ kind: "running", live: current, startedAt, site });
 
     // Poll advance until terminal or cap reached.
     for (let step = 0; step < MAX_POLL_STEPS; step++) {
@@ -132,7 +126,7 @@ export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
         return;
       }
       current = res.state;
-      setView({ kind: "running", live: current });
+      setView({ kind: "running", live: current, startedAt, site });
 
       if (current.phase === "ok") {
         setView({ kind: "done", state: current });
@@ -149,18 +143,19 @@ export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
 
     setView({
       kind: "error",
-      message:
-        "Reached the step cap without finishing. Try cancelling and running again.",
+      message: "This is taking longer than it should. Cancel and try again.",
     });
   };
 
   const submit = () => {
     const trimmed = url.trim();
     if (!trimmed) return;
-    setView({ kind: "running", live: null });
+    const startedAt = Date.now();
+    const site = domainOf(trimmed);
+    setView({ kind: "running", live: null, startedAt, site });
     startTransition(async () => {
       try {
-        await runLoop(trimmed);
+        await runLoop(trimmed, startedAt, site);
       } catch (err) {
         setView({
           kind: "error",
@@ -193,191 +188,229 @@ export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="text-center">
-        <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-primary-500 font-semibold mb-3">
-          <Sparkles size={13} />
+    <div className="space-y-8">
+      <header className="text-center">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-xs [font-family:'Satoshi-700',var(--font-sans)] text-primary-500 mb-4">
+          <Sparkles size={13} aria-hidden />
           <span>Your AI marketing team</span>
         </div>
-        <h1 className="text-3xl md:text-4xl font-bold text-foreground leading-tight">
-          Welcome to Pulse, {tenantName}.
+        <h1 className="text-2xl md:text-2_5xl text-gray-1100 dark:text-foreground leading-[1.1] tracking-tight">
+          {view.kind === "done" ? (
+            <>Your team is ready, {tenantName}.</>
+          ) : view.kind === "running" ? (
+            <>Building your brand profile</>
+          ) : (
+            <>Welcome to Pulse, {tenantName}.</>
+          )}
         </h1>
-        <p className="mt-3 text-text-secondary text-base md:text-lg max-w-lg mx-auto">
-          Paste your website URL. In about a minute we&apos;ll build your
-          brand profile, find your competitors, surface your SEO
-          keywords, and draft your first 5 content briefs.
+        <p className="mt-3 text-text-secondary text-base max-w-md mx-auto leading-relaxed">
+          {view.kind === "running" ? (
+            <>
+              Reading <span className="font-medium text-foreground">{view.site}</span>. Stay on this page, it takes about a
+              minute.
+            </>
+          ) : view.kind === "done" ? (
+            <>Everything below is already in your workspace.</>
+          ) : (
+            <>Paste your website and in about a minute your team knows your brand, your rivals and what to post first.</>
+          )}
         </p>
-      </div>
+      </header>
 
       {view.kind === "idle" || view.kind === "error" ? (
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-6 space-y-4">
-          <div>
-            <label
-              htmlFor="audit-url"
-              className="text-sm font-medium text-foreground"
-            >
-              Your website
-            </label>
-            <p className="text-xs text-text-muted mt-0.5">
-              Homepage is enough. We&apos;ll find the rest.
-            </p>
-            <div className="mt-2.5 relative">
+        <section className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-7">
+          <label htmlFor="audit-url" className="text-sm font-semibold text-foreground">
+            Your website
+          </label>
+          <form
+            className="mt-2 flex flex-col sm:flex-row gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!isRunning) submit();
+            }}
+          >
+            <div className="relative flex-1">
               <Globe
                 size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                aria-hidden
               />
               <Input
                 id="audit-url"
                 type="text"
-                placeholder="gruve.events"
+                inputMode="url"
+                autoComplete="url"
+                placeholder="yourbrand.com"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !isRunning) submit();
-                }}
                 disabled={isRunning}
-                className="pl-9"
+                className="pl-10 h-11 text-base"
                 autoFocus
               />
             </div>
-          </div>
+            <Button type="submit" disabled={!url.trim() || isRunning} className="shrink-0">
+              Build my profile
+              <ArrowRight size={15} aria-hidden />
+            </Button>
+          </form>
+          <p className="mt-2 text-xs text-text-muted">Your homepage is enough. We find the rest.</p>
 
           {view.kind === "error" && (
-            <div className="rounded-lg border border-status-red/30 bg-status-red/10 p-3 flex items-start gap-2">
-              <AlertTriangle
-                size={14}
-                className="text-status-red mt-0.5 shrink-0"
-              />
-              <p className="text-xs text-status-red">{view.message}</p>
+            <div role="alert" className="mt-4 rounded-xl border border-status-red/30 bg-status-red/10 p-3 flex items-start gap-2">
+              <AlertTriangle size={15} className="text-status-red mt-0.5 shrink-0" aria-hidden />
+              <p className="text-sm text-status-red">{view.message}</p>
             </div>
           )}
 
-          <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
+          <div className="mt-6 pt-5 border-t border-border/60">
+            <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">You get</p>
+            <ul className="mt-3 grid grid-cols-2 gap-2.5">
+              {OUTCOMES.map(({ icon: Icon, label }) => (
+                <li key={label} className="flex items-center gap-2.5 text-sm text-foreground">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-500 shrink-0">
+                    <Icon size={15} aria-hidden />
+                  </span>
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-6 flex justify-center">
             <button
               type="button"
               onClick={handleSkip}
               disabled={skipping || isRunning}
-              className="text-xs text-text-muted hover:text-foreground transition-colors disabled:opacity-50"
+              className="text-sm text-text-muted underline-offset-4 hover:text-foreground hover:underline transition-colors disabled:opacity-50"
             >
-              {skipping ? "Skipping…" : "Skip for now"}
+              {skipping ? "Skipping…" : "Skip for now, I will do this later"}
             </button>
-            <Button
-              onClick={submit}
-              disabled={!url.trim() || isRunning}
-              size="default"
-            >
-              <Sparkles size={14} />
-              Build my brand profile
-            </Button>
           </div>
-        </div>
+        </section>
       ) : view.kind === "running" ? (
-        <RunningPanel live={view.live} onCancel={cancel} />
+        <RunningPanel live={view.live} startedAt={view.startedAt} onCancel={cancel} />
       ) : (
         <DonePanel state={view.state} onEnter={enterApp} />
       )}
 
-      <p className="text-[11px] text-center text-text-muted">
-        Nothing is published. We only read what&apos;s already public on
-        your site.
+      <p className="text-xs text-center text-text-muted">
+        Nothing is published. We only read what is already public on your site.
       </p>
     </div>
   );
+}
+
+function useElapsedSeconds(startedAt: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return Math.max(0, Math.floor((now - startedAt) / 1000));
 }
 
 function RunningPanel({
   live,
+  startedAt,
   onCancel,
 }: {
   live: AuditState | null;
+  startedAt: number;
   onCancel: () => void;
 }) {
-  const phase: AuditPhase = live?.phase ?? "starting";
-  const active = activeStepIndex(phase);
+  const active = activeStepIndex(live?.phase ?? null);
+  const elapsed = useElapsedSeconds(startedAt);
+  // Each finished step is a quarter; the running one creeps forward with time so the bar never sits still.
+  const creep = Math.min(0.85, elapsed / 60) * (1 / STEPS.length);
+  const pct = Math.round(Math.min(0.97, active / STEPS.length + creep) * 100);
 
   return (
-    <div className="bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="relative flex h-3 w-3 shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-500 opacity-60" />
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-primary-500" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-foreground">
-              Your team is on it.
-            </p>
-            <p className="text-xs text-text-muted">
-              This usually finishes in under a minute.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-xs text-text-muted hover:text-foreground transition-colors"
-        >
-          Cancel
-        </button>
+    <section className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden" aria-live="polite">
+      <div className="h-1.5 bg-sidebar">
+        <div className="h-full bg-primary-500 transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
       </div>
 
-      <ul className="space-y-2.5">
-        {PHASE_STEPS.map((step, i) => {
-          const done = i < active;
-          const current = i === active;
-          return (
-            <li
-              key={step.key}
-              className="flex items-start gap-2.5 text-sm transition-colors"
-            >
-              <span
-                className={`mt-0.5 inline-flex items-center justify-center h-4 w-4 rounded-full text-[9px] font-bold shrink-0 ${
-                  current
-                    ? "bg-primary-500 text-white animate-pulse"
-                    : done
-                      ? "bg-status-green text-white"
-                      : "bg-sidebar text-text-muted border border-border"
-                }`}
-              >
-                {done ? "✓" : ""}
-              </span>
-              <div className="min-w-0">
-                <p
-                  className={`leading-tight ${
-                    done || current ? "text-foreground" : "text-text-muted"
-                  }`}
-                >
-                  {step.label}
-                </p>
-                <p className="text-[11px] text-text-muted mt-0.5">
-                  {step.detail}
-                </p>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      {live && (
-        <div className="rounded-lg border border-border/50 bg-sidebar/40 p-3 text-[11px] text-text-muted grid grid-cols-3 gap-2">
-          <Stat label="Competitors" value={live.competitors_added} />
-          <Stat label="Keywords" value={live.keywords_added} />
-          <Stat label="Briefs" value={live.briefs_added} />
+      <div className="p-5 md:p-7">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-text-secondary">
+            Step <span className="font-semibold text-foreground">{Math.min(active + 1, STEPS.length)}</span> of {STEPS.length}
+            <span className="text-text-muted"> · {elapsed}s</span>
+          </p>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="text-sm text-text-muted hover:text-foreground transition-colors"
+          >
+            Cancel
+          </button>
         </div>
-      )}
-    </div>
+
+        <ol className="mt-5">
+          {STEPS.map((step, i) => {
+            const done = i < active;
+            const current = i === active;
+            const last = i === STEPS.length - 1;
+            return (
+              <li key={step.label} className="relative flex gap-3.5 pb-5 last:pb-0">
+                {!last && (
+                  <span
+                    aria-hidden
+                    className={cn("absolute left-[15px] top-8 bottom-1 w-px", done ? "bg-status-green/50" : "bg-border")}
+                  />
+                )}
+                <span
+                  className={cn(
+                    "relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border",
+                    done && "bg-status-green border-status-green text-white",
+                    current && "bg-primary-50 border-primary-500 text-primary-500",
+                    !done && !current && "bg-card border-border text-text-muted",
+                  )}
+                >
+                  {done ? (
+                    <Check size={15} strokeWidth={3} aria-hidden />
+                  ) : current ? (
+                    <Loader2 size={15} className="animate-spin" aria-hidden />
+                  ) : (
+                    <step.icon size={14} aria-hidden />
+                  )}
+                </span>
+                <div className={cn("min-w-0 pt-1", current && "rounded-lg")}>
+                  <p
+                    className={cn(
+                      "text-[15px] leading-tight",
+                      current ? "font-semibold text-foreground" : done ? "text-foreground" : "text-text-muted",
+                    )}
+                  >
+                    {step.label}
+                    <span className="sr-only">{done ? " (done)" : current ? " (in progress)" : ""}</span>
+                  </p>
+                  <p className="text-[13px] text-text-muted mt-1">{step.detail}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-6 grid grid-cols-3 gap-2.5">
+          <Found label="Competitors" value={live?.competitors_added ?? 0} ready={active > 1} />
+          <Found label="Keywords" value={live?.keywords_added ?? 0} ready={active > 2} />
+          <Found label="Briefs" value={live?.briefs_added ?? 0} ready={active > 3} />
+        </div>
+      </div>
+    </section>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+/** A result tile: a number once its step is done, a soft placeholder before. */
+function Found({ label, value, ready }: { label: string; value: number; ready: boolean }) {
   return (
-    <div className="text-center">
-      <p className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">
-        {label}
-      </p>
-      <p className="text-foreground font-semibold text-sm mt-0.5">
-        {value > 0 ? value : "—"}
-      </p>
+    <div className="rounded-xl bg-sidebar/60 px-3 py-3 text-center">
+      {ready ? (
+        <p className="text-lg [font-family:'Satoshi-700',var(--font-sans)] text-foreground tabular-nums">{value}</p>
+      ) : (
+        <span aria-hidden className="mx-auto mt-1.5 mb-1.5 block h-4 w-8 rounded bg-border/70 animate-pulse" />
+      )}
+      <p className="mt-0.5 text-xs text-text-muted">{label}</p>
     </div>
   );
 }
@@ -390,68 +423,44 @@ function DonePanel({
   onEnter: () => void;
 }) {
   return (
-    <div className="bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8 space-y-5">
+    <section className="bg-card rounded-2xl border border-border shadow-sm p-5 md:p-7 space-y-6">
       <div className="flex items-center gap-3">
-        <span className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-status-green/15 text-status-green">
-          ✓
+        <span className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-status-green/15 text-status-green shrink-0">
+          <Check size={18} strokeWidth={3} aria-hidden />
         </span>
-        <p className="text-base font-semibold text-foreground">
-          Your marketing team is ready.
-        </p>
+        <div>
+          <p className="text-base font-semibold text-foreground">Your marketing team is ready.</p>
+          <p className="text-sm text-text-muted">You can change any of this later in Settings.</p>
+        </div>
       </div>
 
       {state.summary && (
-        <blockquote className="border-l-2 border-primary-500 pl-4 py-1 text-foreground text-[15px] leading-relaxed">
+        <blockquote className="rounded-xl bg-primary-50/60 border-l-4 border-primary-500 px-4 py-3 text-foreground text-[15px] leading-relaxed">
           {state.summary}
         </blockquote>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card label="Voice" value="Saved" success />
-        <Card
-          label="Competitors"
-          value={state.competitors_added}
-        />
-        <Card label="Keywords" value={state.keywords_added} />
-        <Card label="Starter briefs" value={state.briefs_added} />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        <Tile icon={Mic} label="Brand voice" value="Saved" />
+        <Tile icon={Users} label="Competitors" value={state.competitors_added} />
+        <Tile icon={Search} label="Keywords" value={state.keywords_added} />
+        <Tile icon={FileText} label="Briefs" value={state.briefs_added} />
       </div>
 
-      <p className="text-xs text-text-secondary">
-        Every section in the app is now seeded. You can refine anything
-        in Settings, Competition, SEO tracker, or Content briefs.
-      </p>
-
-      <div className="flex justify-end">
-        <Button onClick={onEnter} size="default">
-          Open my dashboard
-          <ArrowRight size={14} />
-        </Button>
-      </div>
-    </div>
+      <Button onClick={onEnter} className="w-full">
+        Open my dashboard
+        <ArrowRight size={16} aria-hidden />
+      </Button>
+    </section>
   );
 }
 
-function Card({
-  label,
-  value,
-  success,
-}: {
-  label: string;
-  value: string | number;
-  success?: boolean;
-}) {
+function Tile({ icon: Icon, label, value }: { icon: typeof Mic; label: string; value: string | number }) {
   return (
-    <div className="rounded-lg border border-border bg-sidebar/40 p-3 text-center">
-      <p className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">
-        {label}
-      </p>
-      <p
-        className={`font-semibold text-sm mt-1 ${
-          success ? "text-status-green" : "text-foreground"
-        }`}
-      >
-        {value}
-      </p>
+    <div className="rounded-xl border border-border px-3 py-3">
+      <Icon size={15} className="text-primary-500" aria-hidden />
+      <p className="mt-2 text-lg [font-family:'Satoshi-700',var(--font-sans)] text-foreground tabular-nums">{value}</p>
+      <p className="text-xs text-text-muted">{label}</p>
     </div>
   );
 }

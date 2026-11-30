@@ -20,11 +20,13 @@ function slugify(value: string): string {
 }
 
 interface TenantSwitcherProps {
+  /** "header": no divider line, and the menu opens downward (for top bars). */
+  placement?: "sidebar" | "header";
   tenants: TenantMembership[];
   currentSlug: string;
 }
 
-export function TenantSwitcher({ tenants, currentSlug }: TenantSwitcherProps) {
+export function TenantSwitcher({ tenants, currentSlug, placement = "sidebar" }: TenantSwitcherProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newType, setNewType] = useState<"startup" | "individual">("startup");
@@ -75,7 +77,7 @@ export function TenantSwitcher({ tenants, currentSlug }: TenantSwitcherProps) {
   if (!current) return null;
 
   return (
-    <div ref={ref} className="relative px-3 py-3 border-t border-white-200">
+    <div ref={ref} className={cn("relative", placement === "sidebar" ? "px-3 py-3 border-t border-white-200" : "")}>
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
@@ -100,7 +102,12 @@ export function TenantSwitcher({ tenants, currentSlug }: TenantSwitcherProps) {
       </button>
 
       {isOpen && (
-        <div className="absolute bottom-full left-3 right-3 mb-2 bg-card border border-white-200 rounded-xl shadow-custom-100 overflow-hidden py-1">
+        <div
+          className={cn(
+            "absolute bg-card border border-white-200 rounded-xl shadow-custom-100 overflow-hidden py-1 z-50",
+            placement === "sidebar" ? "bottom-full left-3 right-3 mb-2" : "top-full right-0 w-64 mt-2",
+          )}
+        >
           <p className="px-3 pt-2 pb-1 text-[10px] font-medium uppercase tracking-[0.14em] text-gray-400">
             Workspaces
           </p>
