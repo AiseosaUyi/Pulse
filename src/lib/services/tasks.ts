@@ -827,6 +827,8 @@ export async function getTaskById(
       linked_type,
       linked_id,
       tags,
+      needs_approval,
+      watcher_person_ids,
       status,
       paused_until,
       created_at,
@@ -877,6 +879,8 @@ export async function getTaskById(
     linkedType: (row.linked_type as LinkedType) ?? null,
     linkedId: (row.linked_id as string) ?? null,
     tags: (row.tags as string[]) ?? [],
+    needsApproval: Boolean(row.needs_approval),
+    watcherPersonIds: (row.watcher_person_ids as string[]) ?? [],
     status: row.status as TaskStatus,
     pausedUntil: (row.paused_until as string) ?? null,
     createdAt: row.created_at as string,
@@ -923,6 +927,8 @@ export async function createTask(
       linked_type: input.linkedType ?? null,
       linked_id: input.linkedId ?? null,
       tags: input.tags ?? [],
+      needs_approval: input.needsApproval ?? false,
+      watcher_person_ids: input.watcherPersonIds ?? [],
       status: "active",
     })
     .select()
@@ -996,6 +1002,8 @@ export async function updateTask(
   if (patch.linkedType !== undefined) updateFields.linked_type = patch.linkedType ?? null;
   if (patch.linkedId !== undefined) updateFields.linked_id = patch.linkedId ?? null;
   if (patch.tags !== undefined) updateFields.tags = patch.tags;
+  if (patch.needsApproval !== undefined) updateFields.needs_approval = patch.needsApproval;
+  if (patch.watcherPersonIds !== undefined) updateFields.watcher_person_ids = patch.watcherPersonIds;
   if (patch.status !== undefined) updateFields.status = patch.status;
   if (patch.pausedUntil !== undefined) updateFields.paused_until = patch.pausedUntil ?? null;
 
