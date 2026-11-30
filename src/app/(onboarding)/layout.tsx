@@ -24,14 +24,14 @@ export default async function OnboardingLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-white-50 dark:bg-background">
-      <header className="w-full px-6 py-4 flex items-center justify-between border-b border-border/40">
-        <Logo size="md" />
-        <div className="w-56">
-          <TenantSwitcher tenants={tenants} currentSlug={currentSlug} />
+      <header className="w-full px-4 md:px-8 h-16 flex items-center justify-between border-b border-border/40 bg-card/60 backdrop-blur">
+        <Logo size="md" as="span" />
+        <div className="w-52 md:w-60">
+          <TenantSwitcher tenants={tenants} currentSlug={currentSlug} placement="header" />
         </div>
       </header>
-      <main className="flex-1 flex items-start md:items-center justify-center px-4 pb-10">
-        <div className="w-full max-w-2xl">{children}</div>
+      <main className="flex-1 flex items-start justify-center px-4 pt-10 md:pt-16 pb-12">
+        <div className="w-full max-w-xl">{children}</div>
       </main>
     </div>
   );
