@@ -1,7 +1,13 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { requireToolScope, mcpToolError, mcpToolResult, type ToolHandlerExtra } from "@/lib/api/mcp-context";
-import { listSeoRecommendations, listKeywordRankingsApi, getTopicalMapApi } from "@/lib/services/seo";
+import {
+  listSeoRecommendations,
+  listKeywordRankingsApi,
+  getTopicalMapApi,
+  upsertKeywordRankingApi,
+  deleteKeywordRankingApi,
+} from "@/lib/services/seo";
 
 const REC_STATUSES = ["surfaced", "applied", "dismissed", "snoozed"] as const;
 
@@ -70,6 +76,48 @@ export function registerSeoTools(server: McpServer) {
       const map = await getTopicalMapApi(admin, tenantSlug);
       if (!map) return mcpToolError("No topical map generated yet for this tenant");
       return mcpToolResult(map);
+    }
+  );
+  server.registerTool(
+    "pulse_upsert_seo_keyword",
+    {
+      title: "Track an SEO keyword",
+      description:
+        "Add a keyword to rank tracking, or update its target URL/volume/difficulty/notes if already tracked (matched by exact keyword). Mutates data.",
+      inputSchema: {
+        keyword: z.string().trim().min(1).max(200),
+        url: z.string().trim().min(1).max(500),
+        volume: z.number().int().min(0).optional(),
+        difficulty: z.enum(["easy", "medium", "hard"]).optional(),
+        notes: z.string().max(1000).optional(),
+      },
+    },
+    async (args, extra: ToolHandlerExtra) => {
+      const gate = requireToolScope(extra, "seo:write");
+      if (!gate.ok) return gate.error;
+      const { tenantSlug, admin } = gate.context;
+      const result = await upsertKeywordRankingApi(admin, tenantSlug, args);
+      if (!result.ok) return mcpToolError(result.error);
+      return mcpToolResult(result.data);
+    }
+  );
+
+  server.registerTool(
+    "pulse_delete_seo_keyword",
+    {
+      title: "Stop tracking an SEO keyword",
+      description: "Remove a tracked keyword by id (from pulse_seo_ranks). Mutates data.",
+      inputSchema: {
+        id: z.string().uuid(),
+      },
+    },
+    async (args, extra: ToolHandlerExtra) => {
+      const gate = requireToolScope(extra, "seo:write");
+      if (!gate.ok) return gate.error;
+      const { tenantSlug, admin } = gate.context;
+      const result = await deleteKeywordRankingApi(admin, tenantSlug, args.id);
+      if (!result.ok) return mcpToolError(result.error);
+      return mcpToolResult({ deleted: true });
     }
   );
 }

@@ -51,6 +51,57 @@ export async function listKeywordRankingsApi(
   return { data: data.map(keywordRankingRowTo), total: count ?? 0 };
 }
 
+export interface UpsertKeywordInput {
+  keyword: string;
+  url: string;
+  volume?: number;
+  difficulty?: KeywordDifficulty;
+  notes?: string | null;
+}
+
+/** Add a tracked keyword, or update it if the tenant already tracks it. Tenant comes from the caller's token, never from input. */
+export async function upsertKeywordRankingApi(
+  client: SupabaseClient,
+  tenantSlug: string,
+  input: UpsertKeywordInput
+): Promise<{ ok: true; data: KeywordRanking } | { ok: false; error: string }> {
+  const keyword = input.keyword.trim();
+  if (!keyword) return { ok: false, error: "keyword is required" };
+  const row: Record<string, unknown> = {
+    tenant_slug: tenantSlug,
+    keyword,
+    url: input.url.trim(),
+    updated_at: new Date().toISOString(),
+  };
+  if (input.volume !== undefined) row.volume = input.volume;
+  if (input.difficulty !== undefined) row.difficulty = input.difficulty;
+  if (input.notes !== undefined) row.notes = input.notes;
+  const { data, error } = await client
+    .from("keyword_rankings")
+    .upsert(row, { onConflict: "tenant_slug,keyword" })
+    .select("*")
+    .single();
+  if (error || !data) return { ok: false, error: error?.message ?? "Could not save keyword" };
+  return { ok: true, data: keywordRankingRowTo(data) };
+}
+
+/** Stop tracking a keyword. Only deletes a row owned by the caller's tenant. */
+export async function deleteKeywordRankingApi(
+  client: SupabaseClient,
+  tenantSlug: string,
+  id: string
+): Promise<{ ok: true } | { ok: false; notFound: boolean; error: string }> {
+  const { data, error } = await client
+    .from("keyword_rankings")
+    .delete()
+    .eq("tenant_slug", tenantSlug)
+    .eq("id", id)
+    .select("id");
+  if (error) return { ok: false, notFound: false, error: error.message };
+  if (!data || data.length === 0) return { ok: false, notFound: true, error: "Keyword not found" };
+  return { ok: true };
+}
+
 export interface SeoRecommendation {
   id: string;
   tenantSlug: string;
