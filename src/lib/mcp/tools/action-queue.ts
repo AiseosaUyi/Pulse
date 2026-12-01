@@ -4,6 +4,7 @@
 // them to decide what's safe to call unattended.
 
 import { z } from "zod";
+import { jsonArg } from "@/lib/mcp/json-arg";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { requireToolScope, mcpToolError, mcpToolResult, type ToolHandlerExtra } from "@/lib/api/mcp-context";
 import {
@@ -74,7 +75,7 @@ export function registerActionQueueTools(server: McpServer) {
         receivedAt: z.string(),
         sentiment: z.enum(["positive", "neutral", "negative", "question"]).nullable().optional(),
         priority: z.enum(PRIORITIES).optional(),
-        meta: z.record(z.string(), z.unknown()).optional(),
+        meta: jsonArg(z.record(z.string(), z.unknown())).optional(),
         why: z.string().nullable().optional().describe("Your one-line reason this is on the board."),
         body: z.string().nullable().optional().describe("Longer detail beyond the message content, if any."),
         proposedReply: z.string().optional().describe("Attach a draft in this same call instead of a separate pulse_set_proposed_reply."),
@@ -330,7 +331,7 @@ export function registerActionQueueTools(server: McpServer) {
       description: "Close a run opened with pulse_start_run, with a summary of what happened. Mutates data. Never sends any messages (sent: false).",
       inputSchema: {
         runId: z.string(),
-        summary: z.record(z.string(), z.unknown()).optional(),
+        summary: jsonArg(z.record(z.string(), z.unknown())).optional(),
       },
     },
     async ({ runId, summary }, extra: ToolHandlerExtra) => {

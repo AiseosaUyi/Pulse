@@ -67,6 +67,8 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   // SEO
   { method: "GET", path: "/api/v1/seo/recommendations", scope: "seo:read", description: "Open SEO recommendations, ranked by score (default status=surfaced)." },
   { method: "GET", path: "/api/v1/seo/rank", scope: "seo:read", description: "Tracked-keyword ranks." },
+  { method: "POST", path: "/api/v1/seo/rank", scope: "seo:write", description: "Track a keyword, or update its URL/volume/difficulty/notes (matched by exact keyword)." },
+  { method: "DELETE", path: "/api/v1/seo/rank/:id", scope: "seo:write", description: "Stop tracking a keyword (own tenant only)." },
   { method: "GET", path: "/api/v1/seo/topical-map", scope: "seo:read", description: "The tenant's latest generated topical map (pre-stored, no LLM call on read)." },
 
   // Analytics

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jsonArg } from "@/lib/mcp/json-arg";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { requireToolScope, mcpToolError, mcpToolResult, type ToolHandlerExtra } from "@/lib/api/mcp-context";
 import {
@@ -92,7 +93,7 @@ export function registerSalesTools(server: McpServer) {
         bio: z.string().nullable().optional(),
         followerCount: z.number().int().nullable().optional(),
         signalSummary: z.string().nullable().optional(),
-        signalData: z.record(z.string(), z.unknown()).optional(),
+        signalData: jsonArg(z.record(z.string(), z.unknown())).optional(),
         email: z.string().nullable().optional(),
         email_source_url: z.string().nullable().optional(),
         emailSourceUrl: z.string().nullable().optional(),

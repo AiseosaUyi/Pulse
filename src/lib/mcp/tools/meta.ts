@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jsonArg } from "@/lib/mcp/json-arg";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { requireToolScope, mcpToolError, mcpToolResult, type ToolHandlerExtra } from "@/lib/api/mcp-context";
 import { getTenantMeta } from "@/lib/services/tenants";
@@ -57,8 +58,8 @@ export function registerMetaTools(server: McpServer) {
       description:
         "Write the tenant's brand voice and/or positioning (at least one required) — the config every AI draft/DM/analysis reads. Mutates data. An unauthored/placeholder brand voice means every reply draft is generic copy wearing the tenant's name.",
       inputSchema: {
-        brandVoice: z.record(z.string(), z.unknown()).optional(),
-        positioning: z.record(z.string(), z.unknown()).optional(),
+        brandVoice: jsonArg(z.record(z.string(), z.unknown())).optional(),
+        positioning: jsonArg(z.record(z.string(), z.unknown())).optional(),
       },
     },
     async (args, extra: ToolHandlerExtra) => {
