@@ -17,21 +17,6 @@ export interface ConnectedSocialAccount {
   tenantSlug: string;
 }
 
-/** Get the SocialAPI account ID for a tenant+platform — used at publish time */
-export async function getSocialAccountId(
-  tenantSlug: string,
-  platform: string
-): Promise<string | null> {
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from("platform_connections")
-    .select("platform_user_id")
-    .eq("tenant_slug", tenantSlug)
-    .eq("platform", platform)
-    .single();
-  return data?.platform_user_id ?? null;
-}
-
 /** Save a SocialAPI account ID mapping for a tenant+platform */
 export async function saveSocialAccountMapping(params: {
   tenantSlug: string;

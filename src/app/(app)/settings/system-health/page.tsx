@@ -125,7 +125,7 @@ export default async function SystemHealthPage() {
     },
     {
       label: "Google Drive OAuth",
-      whatBreaks: "Content Pipeline's Drive-backed media library can't connect",
+      whatBreaks: "Only \"Import from Google Drive\" in the content pipeline. Uploads use Cloudflare R2",
       configured: isDriveConfigured(),
     },
   ];

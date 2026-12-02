@@ -44,7 +44,13 @@ export async function initiateComposioConnection(
 
   try {
     const composio = createComposioClient();
-    const userId = input.alias;
+    // Scope the Composio user to this workspace. The alias alone
+    // ("gruve" | "sippy" | "personal") is shared by every tenant, so a
+    // new workspace picking "personal" inherited whatever LinkedIn or
+    // Instagram another workspace had already authorised under that
+    // name. Existing rows keep their stored composio_user_id
+    // (userIdFor reads it), so live connections are unaffected.
+    const userId = composioUserIdFor(input.tenantSlug, input.alias);
     const connectionRequest = await composio.toolkits.authorize(
       userId,
       input.toolkit
@@ -252,4 +258,8 @@ export async function listConnectedAccountsForTenant(
     connectedAt: r.connected_at,
     lastSyncedAt: r.last_synced_at,
   }));
+}
+
+function composioUserIdFor(tenantSlug: string, alias: string): string {
+  return `${tenantSlug}__${alias}`;
 }

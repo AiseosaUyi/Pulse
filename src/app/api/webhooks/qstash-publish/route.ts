@@ -1,13 +1,107 @@
-// QStash publish webhook — dispatches scheduled posts to the right publisher.
-// YouTube → direct OAuth (free). Instagram/LinkedIn/TikTok → SocialAPI.ai.
-// ALL DB reads/writes use createAdminClient() — auth.uid() is null in QStash.
+// QStash publish webhook. Dispatches a scheduled post to the provider the
+// workspace actually connected, in this order:
+//   YouTube                         -> direct OAuth
+//   Composio connection (IG/LI/TT)  -> Composio
+//   platform_connections row:
+//     access_token_enc = 'socialapi-managed' -> SocialAPI.ai
+//     LinkedIn with a real OAuth token        -> LinkedIn API directly
+// ALL DB reads/writes use createAdminClient(): auth.uid() is null in QStash.
 
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyQStashSignature } from "@/lib/qstash";
 import { publishPost } from "@/lib/integrations/socialapi";
-import { getSocialAccountId } from "@/lib/services/social-accounts";
 import { publishToYouTube } from "@/lib/publishers/youtube";
+import { publishToLinkedIn } from "@/lib/publishers/linkedin";
+import { resolveActiveConnection } from "@/lib/composio/resolve-alias";
+import {
+  publishLinkedInTextPost,
+  publishInstagramSinglePost,
+  publishTikTokVideo,
+} from "@/lib/composio/executors";
+import type { Toolkit } from "@/lib/composio/client";
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+interface PublishOutcome {
+  postId: string;
+  postUrl: string | null;
+  sourceApiPostId?: string;
+}
+
+const COMPOSIO_PLATFORMS: Toolkit[] = ["instagram", "linkedin", "tiktok"];
+
+async function publishViaConnectedProvider(
+  admin: Admin,
+  tenantSlug: string,
+  platform: string,
+  content: string,
+  mediaUrl: string | null
+): Promise<PublishOutcome> {
+  if (platform === "youtube") {
+    return publishToYouTube(tenantSlug, content);
+  }
+
+  // 1. Composio, when this workspace has an active connection for it.
+  if (COMPOSIO_PLATFORMS.includes(platform as Toolkit)) {
+    const conn = await resolveActiveConnection(tenantSlug, platform as Toolkit);
+    if (conn) {
+      if (platform === "linkedin") {
+        const out = await publishLinkedInTextPost(conn, content);
+        return { postId: out.postUrn, postUrl: null };
+      }
+      if (!mediaUrl) {
+        throw new Error(`${platform} posts need an image or video attached`);
+      }
+      if (platform === "instagram") {
+        const out = await publishInstagramSinglePost(conn, {
+          mediaUrl,
+          caption: content || undefined,
+          mediaType: "image",
+        });
+        return { postId: out.mediaId, postUrl: null };
+      }
+      const out = await publishTikTokVideo(conn, {
+        videoUrl: mediaUrl,
+        caption: content || undefined,
+      });
+      return { postId: out.publishId, postUrl: null };
+    }
+  }
+
+  // 2. platform_connections: SocialAPI.ai mapping or a direct OAuth token.
+  //    Both live in the same (tenant_slug, platform) row, so look at which
+  //    kind it is instead of assuming SocialAPI.
+  const { data: row } = await admin
+    .from("platform_connections")
+    .select("platform_user_id, access_token_enc")
+    .eq("tenant_slug", tenantSlug)
+    .eq("platform", platform)
+    .maybeSingle();
+
+  if (!row) {
+    throw new Error(
+      `No ${platform} account is connected for this workspace. Connect one in Settings → Social Publishing.`
+    );
+  }
+
+  if (row.access_token_enc === "socialapi-managed") {
+    if (!row.platform_user_id) throw new Error(`${platform} SocialAPI account id is missing`);
+    const result = await publishPost({ accountIds: [row.platform_user_id], text: content });
+    const target = result.targets?.[0];
+    return {
+      postId: target?.post_id ?? result.id,
+      postUrl: target?.url ?? null,
+      sourceApiPostId: result.id,
+    };
+  }
+
+  if (platform === "linkedin") {
+    return publishToLinkedIn(tenantSlug, content);
+  }
+
+  throw new Error(`Publishing to ${platform} through a direct sign-in isn't supported yet`);
+}
 
 interface QStashPayload {
   scheduledPostId: string;
@@ -31,7 +125,11 @@ export async function POST(req: Request): Promise<Response> {
     .eq("id", scheduledPostId)
     .single();
 
-  if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  // The payload is signed, but still trust the row over the payload for
+  // which workspace and platform this post belongs to.
+  if (!post || post.tenant_slug !== tenantSlug || post.platform !== platform) {
+    return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  }
   // Allow retry if stuck in 'publishing' with no posted_at (mid-flight crash).
   // Skip if already published or explicitly failed.
   if (post.status === "published" || post.status === "failed") return NextResponse.json({ ok: true });
@@ -45,23 +143,20 @@ export async function POST(req: Request): Promise<Response> {
     .eq("id", scheduledPostId);
 
   try {
-    let postId: string;
-    let postUrl: string | null = null;
-
-    if (platform === "youtube") {
-      // Direct YouTube OAuth — free, no third party
-      ({ postId, postUrl } = await publishToYouTube(tenantSlug, post.content));
-    } else {
-      // SocialAPI.ai — covers Instagram, LinkedIn, TikTok
-      const accountId = await getSocialAccountId(tenantSlug, platform);
-      if (!accountId) throw new Error(`No ${platform} account linked for ${tenantSlug}`);
-
-      const result = await publishPost({ accountIds: [accountId], text: post.content });
-      const target = result.targets?.[0];
-      postId = target?.post_id ?? result.id;
-      postUrl = target?.url ?? null;
-      // Store the SocialAPI post ID separately so the metrics cron can call /posts/{id}/metrics
-      await admin.from("scheduled_posts").update({ source_api_post_id: result.id }).eq("id", scheduledPostId);
+    const mediaPaths = (post.media_paths as string[] | null) ?? [];
+    const { postId, postUrl, sourceApiPostId } = await publishViaConnectedProvider(
+      admin,
+      tenantSlug,
+      platform,
+      post.content,
+      mediaPaths.find((m) => /^https?:\/\//.test(m)) ?? null
+    );
+    if (sourceApiPostId) {
+      // SocialAPI post id, kept separately so the metrics cron can call /posts/{id}/metrics
+      await admin
+        .from("scheduled_posts")
+        .update({ source_api_post_id: sourceApiPostId })
+        .eq("id", scheduledPostId);
     }
 
     await admin

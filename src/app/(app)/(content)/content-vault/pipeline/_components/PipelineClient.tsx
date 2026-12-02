@@ -20,6 +20,8 @@ interface Props {
   sections: ContentSection[];
   contentTypes: ContentType[];
   members: Array<{ id: string; name: string; avatarUrl: string | null }>;
+  /** Drive is optional (media lives in R2); it only enables Drive import. */
+  driveConnected: boolean;
   activeSectionSlug: string;
   filters: ContentItemFilters;
   items: ContentItemWithDisplay[];
@@ -31,6 +33,7 @@ export function PipelineClient({
   sections,
   contentTypes,
   members,
+  driveConnected,
   activeSectionSlug,
   items,
   nextCursor,
@@ -53,10 +56,12 @@ export function PipelineClient({
         <SectionTabs sections={sections} activeSlug={activeSectionSlug} />
         <FilterBar contentTypes={types} />
         <div className="ml-auto flex items-center gap-2">
-          <ImportFromDriveButton
-            sections={sections}
-            defaultSectionSlug={activeSectionSlug}
-          />
+          {driveConnected ? (
+            <ImportFromDriveButton
+              sections={sections}
+              defaultSectionSlug={activeSectionSlug}
+            />
+          ) : null}
           <Button type="button" onClick={() => setShowUpload(true)}>
             <Upload size={14} className="mr-1.5" />
             Upload

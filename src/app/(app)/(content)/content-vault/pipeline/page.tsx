@@ -1,15 +1,14 @@
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import {
   listContentItems,
   listContentSections,
   listContentTypes,
   listAssignableMembers,
+  ensureDefaultContentSetup,
 } from "@/lib/services/content-pipeline";
 import { getDriveConnectionStatus } from "@/lib/services/drive-connections";
 import { getCurrentTenant } from "@/lib/auth";
 import { PipelineClient } from "./_components/PipelineClient";
-import { ConnectDrivePrompt } from "./_components/ConnectDrivePrompt";
 import type {
   ContentItemFilters,
   ContentItemStatus,
@@ -24,6 +23,7 @@ interface PageProps {
     type?: string;
     assignee?: string;
     cursor?: string;
+    seeded?: string;
   }>;
 }
 
@@ -50,24 +50,27 @@ export default async function PipelinePage({ searchParams }: PageProps) {
   const tenant = await getCurrentTenant();
   if (!tenant) redirect("/signup?step=company");
 
-  const driveStatus = await getDriveConnectionStatus(tenant.slug);
-  if (!driveStatus.connected) {
-    return <ConnectDrivePrompt />;
-  }
+  // getCurrentTenant() already validated the tenant cookie against the
+  // user's memberships, so use its slug (not the raw cookie).
+  const tenantSlug = tenant.slug;
 
-  const cookieStore = await cookies();
-  const tenantSlug = cookieStore.get("tenant")?.value ?? tenant.slug;
-
-  const [sections, types, members] = await Promise.all([
+  // Media is stored in Cloudflare R2, so Drive is optional: it only
+  // powers "Import from Drive". Seed default sections on first visit.
+  const [sections, types, members, driveStatus] = await Promise.all([
     listContentSections(tenantSlug),
     listContentTypes(tenantSlug),
     listAssignableMembers(tenantSlug),
+    getDriveConnectionStatus(tenantSlug),
   ]);
 
   if (sections.length === 0) {
-    // Connection exists but section bootstrap failed — surface a
-    // gentle nudge to reconnect.
-    return <ConnectDrivePrompt missingSections />;
+    // Seed, then reload once. Re-reading in this same request would hit
+    // Next's per-request fetch memoization and still see zero rows.
+    if (params.seeded) {
+      throw new Error("Couldn't set up content sections for this workspace");
+    }
+    await ensureDefaultContentSetup(tenantSlug);
+    redirect("/content-vault/pipeline?seeded=1");
   }
 
   const sectionSlug = params.section ?? sections[0].slug;
@@ -97,6 +100,7 @@ export default async function PipelinePage({ searchParams }: PageProps) {
       sections={sections}
       contentTypes={types}
       members={members}
+      driveConnected={driveStatus.connected}
       activeSectionSlug={sectionSlug}
       filters={filters}
       items={items}

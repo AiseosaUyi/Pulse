@@ -61,10 +61,12 @@ export default function AccountLinker({
 
   function handleConnectClick(platform: PlatformKey, label: string) {
     const options = getOptions(platform);
+    // Always make the person pick, even when there is one option. The
+    // SocialAPI.ai workspace is shared, so the only account on offer may
+    // belong to someone else; linking it silently is how a workspace
+    // ended up posting as the wrong person.
     if (options.length === 0) {
       setModal({ type: "setup", platform, label });
-    } else if (options.length === 1) {
-      doLink(options[0]);
     } else {
       setModal({ type: "pick", platform, label, options });
     }
@@ -206,7 +208,7 @@ export default function AccountLinker({
                 Choose your {modal.type === "pick" ? modal.label : ""} account
               </h2>
               <p className="text-xs text-text-muted mt-0.5">
-                Pick the account to connect to this workspace.
+                Only pick an account that belongs to this workspace. Posts will go out as this account.
               </p>
             </div>
             <button
