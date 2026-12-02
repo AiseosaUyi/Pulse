@@ -90,7 +90,7 @@ export function ContentTable({
       <EmptyState
         icon={FileVideo}
         title="No content in the pipeline yet"
-        description="Drop photos and videos into the upload box above, or paste a Google Drive link to bring in what the team already made. Each item then moves from draft to posted here."
+        description="Upload photos and videos with the Upload button above. Each item then moves from draft to posted here."
         secondary={{ label: "Plan posts in the Composer", href: "/composer" }}
       />
     );
@@ -155,7 +155,7 @@ export function ContentTable({
     const ok = await dialogs.confirm({
       title: `Delete ${ids.length} item${ids.length === 1 ? "" : "s"}?`,
       subtitle:
-        "Pulse rows will be removed. The original Drive files stay in your team's Drive folder.",
+        "They will be removed from your content list. Files imported from Google Drive stay in Drive.",
       confirmLabel: "Delete",
       tone: "destructive",
     });
@@ -198,7 +198,7 @@ export function ContentTable({
   const onRowDelete = async (item: ContentItemWithDisplay) => {
     const ok = await dialogs.confirm({
       title: "Delete this item?",
-      subtitle: `"${item.title}" will be removed from Pulse. The Drive file stays in your team's folder.`,
+      subtitle: `"${item.title}" will be removed from your content list.${item.storageProvider === "drive" ? " The original stays in Google Drive." : ""}`,
       confirmLabel: "Delete",
       tone: "destructive",
     });

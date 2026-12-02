@@ -93,9 +93,19 @@ export async function publishNow(
   const tenant = await getCurrentTenant();
   if (!tenant) return { error: "No tenant" };
 
+  if (params.platform === "x") {
+    return { error: "X publishing requires a paid developer plan. Copy your draft from the Composer and post manually." };
+  }
+
   const limit = PLATFORM_LIMITS[params.platform];
   if (params.content.length > limit) {
     return { error: `Content exceeds ${params.platform} limit` };
+  }
+
+  // Without QStash nothing would ever pick this post up: it would sit as
+  // "scheduled" forever with no error. Say so instead.
+  if (!isQStashConfigured()) {
+    return { error: "Publishing isn't set up on this deployment (QStash is not configured)." };
   }
 
   const admin = createAdminClient();
@@ -116,7 +126,7 @@ export async function publishNow(
 
   if (insertErr || !post) return { error: insertErr?.message ?? "Insert failed" };
 
-  if (isQStashConfigured()) {
+  {
     const webhookUrl = appUrl("/api/webhooks/qstash-publish");
     const msgId = await enqueueNow(webhookUrl, {
       scheduledPostId: post.id,

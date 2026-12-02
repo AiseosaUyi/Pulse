@@ -315,3 +315,37 @@ export async function listAssignableMembers(
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/**
+ * Seeds the default sections and content types for a tenant that has
+ * none. Media now lives in Cloudflare R2, so a workspace no longer has
+ * to connect Google Drive before it can use the pipeline: sections are
+ * created here with no Drive folder. Idempotent (upsert, ignore dupes).
+ * Admin client because content_sections writes are not open to members;
+ * the tenant slug comes from the caller's validated session.
+ */
+export async function ensureDefaultContentSetup(tenantSlug: string): Promise<void> {
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { DEFAULT_CONTENT_SECTIONS, DEFAULT_CONTENT_TYPES } = await import(
+    "@/lib/types/content-pipeline"
+  );
+  const admin = createAdminClient();
+  await admin.from("content_sections").upsert(
+    DEFAULT_CONTENT_SECTIONS.map((s) => ({
+      tenant_slug: tenantSlug,
+      slug: s.slug,
+      label: s.label,
+      sort_order: s.sortOrder,
+    })),
+    { onConflict: "tenant_slug,slug", ignoreDuplicates: true }
+  );
+  await admin.from("content_types").upsert(
+    DEFAULT_CONTENT_TYPES.map((t) => ({
+      tenant_slug: tenantSlug,
+      slug: t.slug,
+      label: t.label,
+      is_default: true,
+    })),
+    { onConflict: "tenant_slug,slug", ignoreDuplicates: true }
+  );
+}
