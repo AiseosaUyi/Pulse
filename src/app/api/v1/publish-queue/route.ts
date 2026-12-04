@@ -10,7 +10,7 @@ import { listPublishQueue } from "@/lib/services/scheduled-posts";
 export const dynamic = "force-dynamic";
 
 const METHODS = "GET";
-const PLATFORMS = new Set(["x", "linkedin", "instagram", "tiktok", "youtube"]);
+const PLATFORMS = new Set(["x", "linkedin", "instagram", "tiktok", "youtube", "facebook"]);
 const STATUSES = new Set(["draft", "scheduled", "publishing", "published", "failed"]);
 
 export function OPTIONS() {

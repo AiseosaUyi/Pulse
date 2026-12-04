@@ -36,6 +36,8 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
 
   // Publishing — closes the loop for the browser-driven social manager
   { method: "GET", path: "/api/v1/publish-queue", scope: "publish:read", description: "Scheduled posts awaiting manual publishing (filter platform/status/due)." },
+  { method: "POST", path: "/api/v1/scheduled-posts", scope: "publish:write", description: "Queue a post a human already approved elsewhere (scheduled when the platform is connected, else a draft). Idempotent on externalRef." },
+  { method: "GET", path: "/api/v1/scheduled-posts", scope: "publish:read", description: "Status of given scheduled posts (?ids=), to track scheduled, published or failed." },
   { method: "GET", path: "/api/v1/media/*path", scope: "publish:read", description: "Resolve a scheduled post's media path (R2 key) to a downloadable URL." },
   { method: "POST", path: "/api/v1/posts/:id/published", scope: "publish:write", description: "Record a successful manual post (platformPostId, platformPostUrl, postedAt)." },
   { method: "POST", path: "/api/v1/posts/:id/metrics", scope: "publish:write", description: "Record engagement observed on-platform (upserts own_post_metrics)." },
@@ -98,7 +100,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
 
   // Notifications / mobile approvals (Part 3)
   { method: "POST", path: "/api/v1/briefings/send", scope: "publish:write | content:write", description: "Send a scheduled post or content brief for human approval via a signed link, delivered by email or WhatsApp. Scope depends on targetType." },
-  { method: "GET", path: "/api/v1/approvals/pending", scope: "content:read", description: "Approval requests sent but not yet approved/rejected/expired." },
+  { method: "GET", path: "/api/v1/approvals/pending", scope: "content:read", description: "Approval requests sent but not yet approved/rejected/expired. Also allowed with sales:read, engage:read or publish:read." },
   { method: "POST", path: "/api/v1/approvals/:token/approve", scope: null, description: "Approve a pending request. Auth is the signed token itself, not a bearer tenant_api_token — called only by the public /approve/[token] page." },
   { method: "POST", path: "/api/v1/approvals/:token/reject", scope: null, description: "Reject a pending request, with an optional reason. Same token-in-path auth as approve." },
 
