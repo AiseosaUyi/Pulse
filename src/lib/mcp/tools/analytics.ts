@@ -63,7 +63,7 @@ export function registerAnalyticsTools(server: McpServer) {
     {
       title: "Get ad campaign summary",
       description:
-        "Aggregate ad-campaign totals: spend, revenue, ROAS, impressions/clicks/conversions, active vs total campaign count. Read-only.",
+        "Aggregate totals from the hand-typed campaigns list (source: manual_entry, not a connected ad account): spend, revenue, ROAS, impressions/clicks/conversions, active vs total campaign count. Read-only.",
       inputSchema: {},
     },
     async (_args: Record<string, never>, extra: ToolHandlerExtra) => {

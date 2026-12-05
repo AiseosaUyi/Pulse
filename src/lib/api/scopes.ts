@@ -52,3 +52,8 @@ export function hasScope(scopes: string[], required?: ApiV1Scope | null): boolea
   if (!required) return true;
   return scopes.includes(required) || scopes.includes("admin");
 }
+
+/** True when the token holds any one of `required` (or `admin`). */
+export function hasAnyScope(scopes: string[], required: readonly ApiV1Scope[]): boolean {
+  return scopes.includes("admin") || required.some((r) => scopes.includes(r));
+}
