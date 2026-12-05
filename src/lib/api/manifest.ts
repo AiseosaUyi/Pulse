@@ -39,6 +39,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   { method: "GET", path: "/api/v1/publish-queue", scope: "publish:read", description: "Scheduled posts awaiting manual publishing (filter platform/status/due)." },
   { method: "POST", path: "/api/v1/scheduled-posts", scope: "publish:write", description: "Queue a post a human already approved elsewhere (scheduled when the platform is connected, else a draft). Optional mediaUrls: up to 10 public https JPEG/PNG/WebP images, copied into Pulse storage and published with the post (Instagram needs one, else it stays a draft). Idempotent on externalRef." },
   { method: "GET", path: "/api/v1/scheduled-posts", scope: "publish:read", description: "Status of given scheduled posts (?ids=), to track scheduled, published or failed. Includes mediaUrls." },
+  { method: "GET", path: "/api/v1/publishing/connections", scope: "publish:read", description: "Which social accounts (instagram, facebook, linkedin, tiktok, youtube) this workspace can publish to now, and how (composio, socialapi, direct). No tokens." },
   { method: "GET", path: "/api/v1/media/*path", scope: "publish:read", description: "Resolve a scheduled post's media path (R2 key) to a downloadable URL." },
   { method: "POST", path: "/api/v1/posts/:id/published", scope: "publish:write", description: "Record a successful manual post (platformPostId, platformPostUrl, postedAt)." },
   { method: "POST", path: "/api/v1/posts/:id/metrics", scope: "publish:write", description: "Record engagement observed on-platform (upserts own_post_metrics)." },

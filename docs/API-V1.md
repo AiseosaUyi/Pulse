@@ -232,6 +232,7 @@ real browser, then writes back what happened.
 | Method | Path | Scope | Description |
 |---|---|---|---|
 | GET | `/api/v1/publish-queue` | `publish:read` | Scheduled posts awaiting manual publishing. |
+| GET | `/api/v1/publishing/connections` | `publish:read` | Which social accounts this workspace can publish to now, and how (composio, socialapi, direct). No tokens. |
 | GET | `/api/v1/media/*path` | `publish:read` | Resolve an R2 media key to a downloadable URL. |
 | POST | `/api/v1/posts/:id/published` | `publish:write` | Record a successful manual post. |
 | POST | `/api/v1/posts/:id/metrics` | `publish:write` | Record engagement observed on-platform. |
@@ -857,6 +858,7 @@ REST endpoint sections above; call `pulse_manifest` for the always-current sourc
 | Tool | REST twin | Scope |
 |---|---|---|
 | `pulse_publish_queue` | `GET /publish-queue` | `publish:read` |
+| `pulse_publishing_connections` | `GET /publishing/connections` | `publish:read` |
 | `pulse_post_media` | `GET /media/*path` | `publish:read` |
 | `pulse_record_published` | `POST /posts/:id/published` | `publish:write` |
 | `pulse_record_post_metrics` | `POST /posts/:id/metrics` | `publish:write` |

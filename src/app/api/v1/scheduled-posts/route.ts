@@ -22,6 +22,7 @@ import { corsHeaders, corsPreflight } from "@/lib/api/cors";
 import { apiError, apiOk } from "@/lib/api/respond";
 import { enqueueAt, isQStashConfigured, QSTASH_MAX_DELAY_DAYS } from "@/lib/qstash";
 import { appUrl } from "@/lib/integrations/platform-oauth";
+import { isPlatformConnected } from "@/lib/services/publish-readiness";
 import {
   MAX_POST_MEDIA,
   RemoteMediaError,
@@ -146,15 +147,10 @@ export async function POST(req: Request) {
   let scheduledFor: Date | null = b.scheduledFor ? new Date(b.scheduledFor) : null;
   let schedule = Boolean(b.schedule && scheduledFor && scheduledFor.getTime() > Date.now());
   if (NEEDS_MEDIA.has(b.platform) && !mediaPaths.length) schedule = false;
-  if (schedule) {
-    const { data: conn } = await admin
-      .from("platform_connections")
-      .select("id")
-      .eq("tenant_slug", tenantSlug)
-      .eq("platform", b.platform)
-      .maybeSingle();
-    if (!conn) schedule = false;
-  }
+  // Connected means what the publish webhook can use: a Composio connection
+  // or a platform_connections row (an Instagram account connected through
+  // Composio used to leave every API post as a draft).
+  if (schedule && !(await isPlatformConnected(admin, tenantSlug, b.platform))) schedule = false;
   if (!scheduledFor || Number.isNaN(scheduledFor.getTime())) scheduledFor = new Date();
 
   const { data: row, error } = await admin
