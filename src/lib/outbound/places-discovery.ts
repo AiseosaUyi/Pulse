@@ -88,36 +88,53 @@ export async function runPlacesDiscovery(admin: SupabaseClient, tenantSlug: stri
       if (!p.title || seen.has(key)) continue;
       seen.add(key);
       out.found++;
-      const { score, reason } = scorePlace(p);
-      const res = await upsertProspect(admin, tenantSlug, {
-        platform: "other",
-        handle: `gmaps-${(p.cid || p.placeId || p.title).toString().toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80)}`,
-        displayName: p.title,
-        companyName: p.title,
-        phone: p.phoneNumber ?? null,
-        website: p.website ?? null,
-        city: cityOf(p.address),
-        country: "NG",
-        signalSummary: `Google Maps: ${p.category ?? "business"}, ${p.address ?? ""}`.slice(0, 300),
-        signalData: { source: "google_maps", query: q, rating: p.rating ?? null, ratingCount: p.ratingCount ?? null, address: p.address ?? null },
-        evidenceUrl: p.cid ? `https://maps.google.com/?cid=${p.cid}` : null,
-      });
-      if (!res?.prospect || res.skipped) continue;
+      const saved = await savePlaceAsProspect(admin, tenantSlug, p, q);
+      if (!saved) continue;
       out.saved++;
-      const qualified = score >= 60 && !!p.phoneNumber;
-      if (qualified) out.qualified++;
-      // Score and category only move a prospect forward; a person's later status is kept.
-      await admin
-        .from("prospects")
-        .update({
-          qualification_score: score,
-          qualification_reason: `Google Maps lead: ${reason}.`,
-          category: p.category ?? null,
-          ...(qualified ? { status: "qualified" } : {}),
-        })
-        .eq("id", res.prospect.id)
-        .in("status", ["new", "qualifying", "qualified"]);
+      if (saved.qualified) out.qualified++;
     }
   }
   return out;
+}
+
+/**
+ * Saves one Google Maps place as a prospect, scores it and moves it to
+ * "qualified" when it is a callable good fit. Returns null when the ledger
+ * already holds it. Shared by the weekly search and the Sippy finder.
+ */
+export async function savePlaceAsProspect(
+  admin: SupabaseClient,
+  tenantSlug: string,
+  p: Place,
+  query: string,
+  extraSignal: Record<string, unknown> = {},
+): Promise<{ prospectId: string; qualified: boolean } | null> {
+  const { score, reason } = scorePlace(p);
+  const res = await upsertProspect(admin, tenantSlug, {
+    platform: "other",
+    handle: `gmaps-${(p.cid || p.placeId || p.title).toString().toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80)}`,
+    displayName: p.title,
+    companyName: p.title,
+    phone: p.phoneNumber ?? null,
+    website: p.website ?? null,
+    city: cityOf(p.address),
+    country: "NG",
+    signalSummary: `Google Maps: ${p.category ?? "business"}, ${p.address ?? ""}`.slice(0, 300),
+    signalData: { source: "google_maps", query, rating: p.rating ?? null, ratingCount: p.ratingCount ?? null, address: p.address ?? null, ...extraSignal },
+    evidenceUrl: p.cid ? `https://maps.google.com/?cid=${p.cid}` : null,
+  });
+  if (!res?.prospect || res.skipped) return null;
+  const qualified = score >= 60 && !!p.phoneNumber;
+  // Score and category only move a prospect forward; a person's later status is kept.
+  await admin
+    .from("prospects")
+    .update({
+      qualification_score: score,
+      qualification_reason: `Google Maps lead: ${reason}.`,
+      category: p.category ?? null,
+      ...(qualified ? { status: "qualified" } : {}),
+    })
+    .eq("id", res.prospect.id)
+    .in("status", ["new", "qualifying", "qualified"]);
+  return { prospectId: String(res.prospect.id), qualified };
 }

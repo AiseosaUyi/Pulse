@@ -20,6 +20,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   // Sales / outbound
   { method: "GET", path: "/api/v1/prospects", scope: "sales:read", description: "List/filter prospects (status, platform, qualificationScoreMin, search, limit, offset)." },
   { method: "POST", path: "/api/v1/prospects", scope: "sales:write", description: "Upsert a prospect by (platform, handle)." },
+  { method: "GET", path: "/api/v1/finds", scope: "sales:read", description: "Places the Sippy finder kept (phone only), tagged customer or partner, segment, city, kind (since, target, limit, offset)." },
   { method: "GET", path: "/api/v1/prospects/:id", scope: "sales:read", description: "Single prospect + full conversation thread (DMs, inbound messages, notes, AI analyses)." },
   { method: "POST", path: "/api/v1/prospects/:id/draft-dm", scope: "sales:write", description: "AI-draft an outbound DM for a prospect and save it." },
   { method: "POST", path: "/api/v1/dms/:id/sent", scope: "sales:write", description: "Mark a drafted DM as sent; cascades the prospect's pipeline stage." },

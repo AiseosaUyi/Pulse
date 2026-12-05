@@ -160,7 +160,7 @@
     },
     {
       "path": "/api/cron/places-discovery",
-      "schedule": "0 17 * * 0"
+      "schedule": "0 20 * * *"
     }
   ]
 }
