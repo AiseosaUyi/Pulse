@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { mintApprovalToken, approvalTokenTtlMs } from "@/lib/approvals/token";
 import { enqueueAt, enqueueNow, isQStashConfigured, QSTASH_MAX_DELAY_DAYS } from "@/lib/qstash";
 import { appUrl } from "@/lib/integrations/platform-oauth";
-import { r2PublicUrl } from "@/lib/storage/r2";
+import { mediaPathToUrl } from "@/lib/storage/remote-media";
 
 export type ApprovalTargetType = "scheduled_post" | "content_brief";
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -219,11 +219,8 @@ async function loadScheduledPostTarget(
     // GET /api/v1/media/*path already documents (no per-object signing
     // exists in this codebase).
     mediaPaths: (data.media_paths ?? []).flatMap((key: string) => {
-      try {
-        return [r2PublicUrl(key)];
-      } catch {
-        return [];
-      }
+      const url = mediaPathToUrl(key);
+      return url ? [url] : [];
     }),
     scheduledFor: data.scheduled_for,
     status: data.status,

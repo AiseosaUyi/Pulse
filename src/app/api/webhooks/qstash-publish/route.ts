@@ -20,6 +20,7 @@ import {
   publishTikTokVideo,
 } from "@/lib/composio/executors";
 import type { Toolkit } from "@/lib/composio/client";
+import { mediaPathToUrl } from "@/lib/storage/remote-media";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -149,7 +150,8 @@ export async function POST(req: Request): Promise<Response> {
       tenantSlug,
       platform,
       post.content,
-      mediaPaths.find((m) => /^https?:\/\//.test(m)) ?? null
+      // media_paths holds R2 keys (or plain https URLs); resolve the first.
+      mediaPaths.map(mediaPathToUrl).find((u): u is string => Boolean(u)) ?? null
     );
     if (sourceApiPostId) {
       // SocialAPI post id, kept separately so the metrics cron can call /posts/{id}/metrics
