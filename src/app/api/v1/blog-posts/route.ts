@@ -3,9 +3,12 @@ import { requireApiContext } from "@/lib/api/context";
 import { corsHeaders, corsPreflight } from "@/lib/api/cors";
 import { apiError, apiOk, apiPaginated, readPagination } from "@/lib/api/respond";
 import { listBlogPostsApi, createManualBlogPostApi } from "@/lib/services/blog-posts";
+import { blogCreateResponse } from "@/lib/api/blog-response";
 import type { BlogPostStatus } from "@/lib/types/blog-posts";
 
 export const dynamic = "force-dynamic";
+// Writing the article is several AI passes; give it the full function time.
+export const maxDuration = 300;
 
 const METHODS = "GET, POST";
 const STATUSES = new Set<BlogPostStatus>(["draft", "editing", "review", "published", "archived"]);
@@ -66,5 +69,6 @@ export async function POST(req: Request) {
     const status = result.error === "Tenant not found" ? 404 : 400;
     return apiError(status, result.error, headers);
   }
-  return apiOk(result, headers);
+  return apiOk(blogCreateResponse(result), headers);
 }
+

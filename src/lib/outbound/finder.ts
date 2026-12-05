@@ -1,14 +1,14 @@
-// The Sippy finder's nightly run: tonight's slice of Google Maps searches
-// (finder-targets.ts), each result with a phone kept in finder_places
-// (migration 122) tagged customer or partner, segment, city and kind. Sippy
-// Admin reads them through GET /api/v1/finds (scope sales:read): customers
-// become leads, partners become partner prospects. Customer finds are also
+// The finder's nightly run for one tenant: tonight's slice of Google Maps
+// searches (finder-targets.ts, built from the tenant's settings.finder),
+// each result with a phone kept in finder_places (migration 122) tagged
+// customer or partner, segment, city and kind. The tenant's own systems read
+// them through GET /api/v1/finds (scope sales:read). Customer finds are also
 // saved as prospects here (the same path the weekly search used), so Pulse's
 // own outbound tools keep seeing them. Research only: nothing is sent.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchPlaces, type Place } from "@/lib/scrape/serper-places";
-import { savePlaceAsProspect } from "@/lib/outbound/places-discovery";
+import { fitFromTerms, savePlaceAsProspect } from "@/lib/outbound/places-discovery";
 import {
   buildFinderQueries,
   estimatedQueryCost,
@@ -17,9 +17,9 @@ import {
   queriesPerNight,
   toFind,
   weeklyQueryBudget,
-  FALLBACK_PARTNER_CITIES,
   type FinderFind,
 } from "@/lib/outbound/finder-targets";
+import type { FinderConfig } from "@/lib/tenant-config/research-config";
 
 export interface FinderCall {
   query: string;
@@ -44,15 +44,19 @@ export interface FinderRunResult {
   errors: string[];
 }
 
-/** Sippy's cities from its public branch list, else the fallback list. */
-export async function loadPartnerCities(fetcher: typeof fetch = fetch): Promise<string[]> {
-  const base = (process.env.SIPPY_API_URL || "https://api.sippy.life").replace(/\/$/, "");
+/**
+ * The tenant's partner cities: its city source (citySourceUrl, https only)
+ * when set and readable, else its partnerCities setting.
+ */
+export async function loadPartnerCities(cfg: Pick<FinderConfig, "citySourceUrl" | "partnerCities">, fetcher: typeof fetch = fetch): Promise<string[]> {
+  const fallback = cfg.partnerCities;
+  if (!cfg.citySourceUrl || !cfg.citySourceUrl.startsWith("https://")) return fallback;
   try {
-    const res = await fetcher(`${base}/api/branches`, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return FALLBACK_PARTNER_CITIES;
-    return partnerCitiesFrom(await res.json());
+    const res = await fetcher(cfg.citySourceUrl, { signal: AbortSignal.timeout(10_000), redirect: "error" });
+    if (!res.ok) return fallback;
+    return partnerCitiesFrom(await res.json(), fallback);
   } catch {
-    return FALLBACK_PARTNER_CITIES;
+    return fallback;
   }
 }
 
@@ -100,24 +104,27 @@ async function storeFind(admin: SupabaseClient, tenantSlug: string, f: FinderFin
   return true;
 }
 
-/** Tonight's searches for the sippy tenant, inside the weekly query budget. */
-export async function runSippyFinder(
+/** Tonight's searches for one tenant, inside its own weekly query budget. */
+export async function runFinder(
   admin: SupabaseClient,
   tenantSlug: string,
+  cfg: FinderConfig,
   now = new Date(),
   deps: { search?: (q: string) => Promise<Place[]>; cities?: string[] } = {},
 ): Promise<FinderRunResult> {
   const search = deps.search ?? searchPlaces;
-  const cities = deps.cities ?? (await loadPartnerCities());
+  const cities = deps.cities ?? (await loadPartnerCities(cfg));
+  const knownCities = [...new Set([...cities, ...cfg.customerAreas.map((a) => a.city)])];
+  const fit = fitFromTerms(cfg.customerSegments.map((c) => c.term));
   const cost = estimatedQueryCost();
-  const count = queriesPerNight(weeklyQueryBudget());
+  const count = queriesPerNight(weeklyQueryBudget(cfg.weeklyQueryBudget));
   const out: FinderRunResult = {
     queries: 0, found: 0, kept: 0, newFinds: 0, customers: 0, partners: 0,
     estCostUsd: 0, estCostNgn: 0, cities, calls: [], errors: [],
   };
   const seen = new Set<string>();
 
-  for (const q of finderQueriesForNight(now, count, buildFinderQueries(cities))) {
+  for (const q of finderQueriesForNight(now, count, buildFinderQueries(cfg, cities))) {
     out.queries++;
     out.estCostUsd += cost.usd;
     out.estCostNgn += cost.ngn;
@@ -134,14 +141,14 @@ export async function runSippyFinder(
     }
     call.results = places.length;
     for (const p of places) {
-      const f = toFind(p, q, cities);
+      const f = toFind(p, q, knownCities);
       if (!f || seen.has(f.placeKey)) continue;
       seen.add(f.placeKey);
       out.found++;
       try {
         let prospectId: string | null = null;
         if (f.target === "customer") {
-          const saved = await savePlaceAsProspect(admin, tenantSlug, p, q.q, { finder: { target: f.target, segment: f.segment, city: f.city } });
+          const saved = await savePlaceAsProspect(admin, tenantSlug, p, q.q, { finder: { target: f.target, segment: f.segment, city: f.city } }, { country: cfg.country, city: f.city, fit });
           // The ledger holds it (already contacted or dropped): leave it out.
           if (!saved) continue;
           prospectId = saved.prospectId;

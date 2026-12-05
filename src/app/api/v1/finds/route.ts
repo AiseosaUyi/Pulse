@@ -1,6 +1,6 @@
-// Places the Sippy finder kept (only ones with a phone), tagged customer or
-// partner, with segment, city and partner kind. Sippy Admin's lead import
-// reads this every morning. Scope sales:read.
+// Places the tenant's finder kept (only ones with a phone), tagged customer
+// or partner, with segment, city and partner kind. A tenant's own lead
+// import (e.g. an admin app) reads this. Scope sales:read.
 //   GET /api/v1/finds?since=<ISO date>&target=customer|partner&limit=&offset=
 // since defaults to 7 days ago.
 

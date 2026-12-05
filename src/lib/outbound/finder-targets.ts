@@ -1,25 +1,21 @@
-// Sippy finder: who the nightly Google Maps search looks for, and in which
-// order. Pure (no network, no database) so the rotation, filtering and cost
-// maths are unit tested. Used for the sippy tenant only; other tenants keep
-// the plain weekly places search in places-discovery.ts.
+// The finder: who the nightly Google Maps search looks for, and in which
+// order, for any tenant. What to search comes from the tenant's settings
+// (settings.finder, see src/lib/tenant-config/research-config.ts): customer
+// segments searched in customer areas, partner segments searched in partner
+// cities (from an optional city-source URL, else the configured list).
+// Pure (no network, no database) so the rotation, filtering and cost maths
+// are unit tested.
 //
-// Two kinds of target:
-// - customer: businesses that buy drinks (event planners, caterers, corporate
-//   offices, hotels, lounges, restaurants) in Lagos and Abuja.
-// - partner: businesses Sippy could stock from or work with (liquor stores,
-//   wine shops, supermarkets, drinks distributors, drinks brands, sponsors and
-//   event organisers) in every city Sippy serves.
-//
-// Budget: the old weekly run made 24 Serper queries a week. The finder spreads
-// the same weekly budget over the nights (24 / 7 = 3 a night, 21 a week), so
-// the monthly query volume never goes up. Change it with
-// PLACES_WEEKLY_QUERY_BUDGET.
+// Budget: each tenant sets weeklyQueryBudget; the nights share it
+// (budget / 7 a night, at least 1), so a week never goes over it.
+// PLACES_WEEKLY_QUERY_BUDGET is an optional platform-wide ceiling.
 
 import type { Place } from "@/lib/scrape/serper-places";
+import type { FinderConfig } from "@/lib/tenant-config/research-config";
 
 export type FinderTarget = "customer" | "partner";
 
-/** Partner kinds, the same words as Sippy Backend's partner_account.kind. */
+/** Partner kinds (what a partner find becomes on the tenant's side). */
 export type PartnerKind = "vendor" | "distributor" | "brand" | "sponsor" | "venue" | "other";
 
 export interface FinderQuery {
@@ -46,47 +42,8 @@ export interface FinderFind {
   query: string;
 }
 
-/** Customer segments and the words searched on Google Maps for each. */
-export const CUSTOMER_SEGMENTS: { segment: string; term: string }[] = [
-  { segment: "event_planner", term: "event planner" },
-  { segment: "caterer", term: "catering service" },
-  { segment: "corporate", term: "corporate office" },
-  { segment: "hotel", term: "hotel" },
-  { segment: "lounge", term: "lounge" },
-  { segment: "restaurant", term: "restaurant" },
-];
-
-/** Customer search areas: Lagos and Abuja only. */
-export const CUSTOMER_AREAS: { area: string; city: string }[] = [
-  { area: "Lekki", city: "Lagos" },
-  { area: "Victoria Island", city: "Lagos" },
-  { area: "Ikoyi", city: "Lagos" },
-  { area: "Ikeja", city: "Lagos" },
-  { area: "Surulere", city: "Lagos" },
-  { area: "Yaba", city: "Lagos" },
-  { area: "Wuse", city: "Abuja" },
-  { area: "Maitama", city: "Abuja" },
-  { area: "Garki", city: "Abuja" },
-  { area: "Gwarinpa", city: "Abuja" },
-];
-
-/** Partner segments, each with the partner kind it becomes in Sippy Admin. */
-export const PARTNER_SEGMENTS: { segment: string; term: string; kind: PartnerKind }[] = [
-  { segment: "liquor_store", term: "liquor store", kind: "vendor" },
-  { segment: "wine_shop", term: "wine shop", kind: "vendor" },
-  { segment: "supermarket", term: "supermarket", kind: "vendor" },
-  { segment: "drinks_distributor", term: "drinks distributor", kind: "distributor" },
-  { segment: "brand", term: "beverage company", kind: "brand" },
-  { segment: "sponsor", term: "brand activation agency", kind: "sponsor" },
-  { segment: "event_organiser", term: "event organiser", kind: "other" },
-];
-
-/**
- * Cities Sippy serves, used when Sippy's own city list cannot be read
- * (GET {SIPPY_API_URL}/api/branches). TODO: keep in step with Sippy Admin's
- * cities if the API is ever unreachable for long.
- */
-export const FALLBACK_PARTNER_CITIES = ["Lagos", "Abuja", "Calabar", "Port Harcourt"];
+/** Who to search for and where: one tenant's finder settings (settings.finder). */
+export type FinderTargets = Pick<FinderConfig, "customerSegments" | "customerAreas" | "partnerSegments">;
 
 const titleCase = (s: string) =>
   s
@@ -94,16 +51,21 @@ const titleCase = (s: string) =>
     .toLowerCase()
     .replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
-/** City names from Sippy's public branch list ({ result: [{ name }] }), else the fallback list. */
-export function partnerCitiesFrom(body: unknown): string[] {
-  const rows = (body as { result?: unknown })?.result;
-  if (!Array.isArray(rows)) return FALLBACK_PARTNER_CITIES;
+/**
+ * City names from a tenant's city source. Accepts `{ result: [{ name }] }`,
+ * `{ data: [{ name }] }`, `[{ name }]` or `["Lagos"]`; anything else gives
+ * the fallback list (the tenant's partnerCities setting).
+ */
+export function partnerCitiesFrom(body: unknown, fallback: string[]): string[] {
+  const b = body as { result?: unknown; data?: unknown } | unknown[] | null;
+  const rows = Array.isArray(b) ? b : Array.isArray((b as { result?: unknown })?.result) ? (b as { result: unknown[] }).result : Array.isArray((b as { data?: unknown })?.data) ? (b as { data: unknown[] }).data : null;
+  if (!rows) return fallback;
   const names = rows
-    .map((r) => (r && typeof r === "object" ? (r as { name?: unknown }).name : null))
+    .map((r) => (typeof r === "string" ? r : r && typeof r === "object" ? (r as { name?: unknown }).name : null))
     .filter((n): n is string => typeof n === "string" && n.trim().length > 1)
     .map(titleCase);
   const unique = [...new Set(names)];
-  return unique.length ? unique : FALLBACK_PARTNER_CITIES;
+  return unique.length ? unique : fallback;
 }
 
 /** Spreads two lists through each other by their share, so every night mixes both. */
@@ -117,20 +79,24 @@ export function weave<T>(a: T[], b: T[]): T[] {
 }
 
 /** Every finder query, in a fixed order: customer and partner searches woven together. */
-export function buildFinderQueries(partnerCities: string[] = FALLBACK_PARTNER_CITIES): FinderQuery[] {
-  const customer: FinderQuery[] = CUSTOMER_AREAS.flatMap(({ area, city }) =>
-    CUSTOMER_SEGMENTS.map(({ segment, term }) => ({ q: `${term} in ${area} ${city}`, target: "customer" as const, segment, kind: null, city })),
+export function buildFinderQueries(targets: FinderTargets, partnerCities: string[]): FinderQuery[] {
+  const customer: FinderQuery[] = targets.customerAreas.flatMap(({ area, city }) =>
+    targets.customerSegments.map(({ segment, term }) => ({ q: `${term} in ${area} ${city}`, target: "customer" as const, segment, kind: null, city })),
   );
   const partner: FinderQuery[] = partnerCities.flatMap((city) =>
-    PARTNER_SEGMENTS.map(({ segment, term, kind }) => ({ q: `${term} in ${city}`, target: "partner" as const, segment, kind, city })),
+    targets.partnerSegments.map(({ segment, term, kind }) => ({ q: `${term} in ${city}`, target: "partner" as const, segment, kind, city })),
   );
   return weave(customer, partner);
 }
 
-/** The weekly query budget, from env, defaulting to the old weekly run's 24. */
-export function weeklyQueryBudget(raw = process.env.PLACES_WEEKLY_QUERY_BUDGET): number {
-  const n = Math.floor(Number(raw));
-  return Number.isFinite(n) && n > 0 ? n : 24;
+/**
+ * The weekly query budget: the tenant's own setting, capped by the platform
+ * ceiling PLACES_WEEKLY_QUERY_BUDGET when that env var is set.
+ */
+export function weeklyQueryBudget(tenantBudget: number, platformCap = process.env.PLACES_WEEKLY_QUERY_BUDGET): number {
+  const own = Math.max(1, Math.floor(tenantBudget) || 1);
+  const cap = Math.floor(Number(platformCap));
+  return Number.isFinite(cap) && cap > 0 ? Math.min(own, cap) : own;
 }
 
 /** Queries a night so that seven nights never exceed the weekly budget (at least 1). */
@@ -177,7 +143,7 @@ export function findCity(address: string | undefined, searched: string, known: s
 }
 
 /** A Maps result worth keeping: it needs a name and a phone number. */
-export function toFind(p: Place, query: FinderQuery, knownCities: string[] = FALLBACK_PARTNER_CITIES): FinderFind | null {
+export function toFind(p: Place, query: FinderQuery, knownCities: string[]): FinderFind | null {
   const name = (p.title ?? "").trim();
   const phone = (p.phoneNumber ?? "").trim();
   if (!name || !/\d{6,}/.test(phone.replace(/\D/g, ""))) return null;
@@ -188,7 +154,7 @@ export function toFind(p: Place, query: FinderQuery, knownCities: string[] = FAL
     target: query.target,
     segment: query.segment,
     kind: query.kind,
-    city: findCity(p.address, query.city, [...new Set([...knownCities, "Lagos", "Abuja"])]),
+    city: findCity(p.address, query.city, knownCities),
     name: name.slice(0, 200),
     phone: phone.slice(0, 40),
     address: p.address?.slice(0, 500) ?? null,
