@@ -159,6 +159,10 @@
       "schedule": "0 6 * * *"
     },
     {
+      "path": "/api/cron/competitor-watch",
+      "schedule": "0 21 * * 0"
+    },
+    {
       "path": "/api/cron/places-discovery",
       "schedule": "0 20 * * *"
     }

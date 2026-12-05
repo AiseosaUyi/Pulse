@@ -20,7 +20,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   // Sales / outbound
   { method: "GET", path: "/api/v1/prospects", scope: "sales:read", description: "List/filter prospects (status, platform, qualificationScoreMin, search, limit, offset)." },
   { method: "POST", path: "/api/v1/prospects", scope: "sales:write", description: "Upsert a prospect by (platform, handle)." },
-  { method: "GET", path: "/api/v1/finds", scope: "sales:read", description: "Places the Sippy finder kept (phone only), tagged customer or partner, segment, city, kind (since, target, limit, offset)." },
+  { method: "GET", path: "/api/v1/finds", scope: "sales:read", description: "Places the tenant's finder kept (phone only), tagged customer or partner, segment, city, kind (since, target, limit, offset)." },
   { method: "GET", path: "/api/v1/prospects/:id", scope: "sales:read", description: "Single prospect + full conversation thread (DMs, inbound messages, notes, AI analyses)." },
   { method: "POST", path: "/api/v1/prospects/:id/draft-dm", scope: "sales:write", description: "AI-draft an outbound DM for a prospect and save it." },
   { method: "POST", path: "/api/v1/dms/:id/sent", scope: "sales:write", description: "Mark a drafted DM as sent; cascades the prospect's pipeline stage." },
@@ -65,7 +65,10 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   // Intelligence
   { method: "GET", path: "/api/v1/intel/feed", scope: "intel:read", description: "Competitor intel signals (filter contentType/since)." },
   { method: "GET", path: "/api/v1/trends", scope: "intel:read", description: "Current viral/trend signals (filter platform/source)." },
-  { method: "GET", path: "/api/v1/competitors", scope: "intel:read", description: "The tenant's tracked competitor set (static snapshot, no computed deltas)." },
+  { method: "GET", path: "/api/v1/competitors", scope: "intel:read", description: "The tenant's tracked competitor set (snapshot; Instagram followers refreshed weekly when competitor watch is on, no computed deltas)." },
+  { method: "POST", path: "/api/v1/competitors", scope: "admin", description: "Add a competitor (name, website, type, threatLevel, instagramHandle, strengths, weaknesses). Add-only: an existing name returns the existing row." },
+  { method: "GET", path: "/api/v1/config", scope: "intel:read | sales:read | seo:read", description: "The tenant's research settings: finder (targets, areas, cities, city source, weekly budget), competitorWatch and seoRankCheck, stored values over defaults." },
+  { method: "PATCH", path: "/api/v1/config", scope: "admin", description: "Merge changes into the tenant's research settings ({ finder?, competitorWatch?, seoRankCheck? }, any subset of fields)." },
 
   // SEO
   { method: "GET", path: "/api/v1/seo/recommendations", scope: "seo:read", description: "Open SEO recommendations, ranked by score (default status=surfaced)." },
