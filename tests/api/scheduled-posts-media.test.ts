@@ -43,6 +43,17 @@ function makeAdmin(opts: { connected: boolean; existing?: unknown; rows?: unknow
         inserts.push(row);
         return chain;
       }),
+      order: vi.fn(self),
+      // Awaited list reads (publish-readiness): a socialapi row per platform
+      // when connected, no Composio rows.
+      then: (resolve: (v: unknown) => unknown) =>
+        resolve({
+          data:
+            table === "platform_connections" && opts.connected
+              ? ["instagram", "facebook", "linkedin", "tiktok", "youtube"].map((platform) => ({ platform, platform_handle: null, access_token_enc: "socialapi-managed" }))
+              : [],
+          error: null,
+        }),
       maybeSingle: vi.fn(async () => {
         if (table === "platform_connections") return { data: opts.connected ? { id: "c1" } : null };
         return { data: opts.existing ?? null };
@@ -170,5 +181,21 @@ describe("GET /api/v1/scheduled-posts", () => {
     const res = await GET(new Request("https://pulse.test/api/v1/scheduled-posts?ids=11111111-1111-1111-1111-111111111111"));
     const json = await res.json();
     expect(json.data[0].mediaUrls).toEqual([`https://media.example.com/${KEY}`, "https://cdn.example.com/b.png"]);
+  });
+});
+
+describe("POST /api/v1/scheduled-posts connection check", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(mediaLib.importPostMedia).mockResolvedValue([KEY]);
+  });
+
+  it("keeps a post as a draft when the platform is not connected", async () => {
+    const { admin, inserts } = makeAdmin({ connected: false });
+    useAdmin(admin);
+    const res = await post({ platform: "instagram", content: "Hi", schedule: true, scheduledFor: future, mediaUrls: ["https://cdn.example.com/a.png"] });
+    expect(res.status).toBe(201);
+    expect(inserts[0].status).toBe("draft");
+    expect(qstash.enqueueAt).not.toHaveBeenCalled();
   });
 });

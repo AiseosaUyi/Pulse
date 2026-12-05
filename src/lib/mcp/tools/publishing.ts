@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { requireToolScope, mcpToolError, mcpToolResult, type ToolHandlerExtra } from "@/lib/api/mcp-context";
 import { listPublishQueue, recordManualPublish, recordManualMetrics } from "@/lib/services/scheduled-posts";
 import { resolveTenantMediaKey } from "@/lib/services/media";
+import { getPublishReadiness } from "@/lib/services/publish-readiness";
 
 const PLATFORMS = ["x", "linkedin", "instagram", "tiktok", "youtube"] as const;
 const STATUSES = ["draft", "scheduled", "publishing", "published", "failed"] as const;
@@ -37,6 +38,22 @@ export function registerPublishingTools(server: McpServer) {
       });
       const nextOffset = offset + data.length;
       return mcpToolResult({ data, nextCursor: nextOffset < total ? nextOffset : null });
+    }
+  );
+
+  server.registerTool(
+    "pulse_publishing_connections",
+    {
+      title: "Which social accounts can publish",
+      description:
+        "Which social accounts (instagram, facebook, linkedin, tiktok, youtube) this workspace can publish to now, and how (composio, socialapi, direct). Read-only, no tokens.",
+      inputSchema: {},
+    },
+    async (_args, extra: ToolHandlerExtra) => {
+      const gate = requireToolScope(extra, "publish:read");
+      if (!gate.ok) return gate.error;
+      const { tenantSlug, admin } = gate.context;
+      return mcpToolResult({ data: await getPublishReadiness(admin, tenantSlug) });
     }
   );
 
