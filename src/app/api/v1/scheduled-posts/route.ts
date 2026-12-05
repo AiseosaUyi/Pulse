@@ -6,8 +6,13 @@
 //   and enqueued like a Composer post; otherwise it waits as a 'draft' for
 //   someone to add a picture and schedule it in Pulse. `externalRef` makes
 //   the call idempotent per tenant: a retry returns the existing row.
+//   `mediaUrls` (optional, https, up to 10 JPEG/PNG/WebP images) attaches
+//   images: each is copied into Pulse storage (R2) and its key stored in
+//   media_paths, the same field the publish queue reads, so an Instagram
+//   post with media publishes like any other. An Instagram post without
+//   media always waits as a draft, since Instagram rejects text-only posts.
 // GET ?ids=a,b (publish:read): status of those posts, so the caller can
-//   track scheduled -> published / failed.
+//   track scheduled -> published / failed, plus their media URLs.
 //
 // Needs migration 121 (facebook + 'api' source + external_ref/note).
 
@@ -17,11 +22,18 @@ import { corsHeaders, corsPreflight } from "@/lib/api/cors";
 import { apiError, apiOk } from "@/lib/api/respond";
 import { enqueueAt, isQStashConfigured, QSTASH_MAX_DELAY_DAYS } from "@/lib/qstash";
 import { appUrl } from "@/lib/integrations/platform-oauth";
+import {
+  MAX_POST_MEDIA,
+  RemoteMediaError,
+  importPostMedia,
+  isAcceptableMediaUrl,
+  mediaPathToUrl,
+} from "@/lib/storage/remote-media";
 
 export const dynamic = "force-dynamic";
 
 const METHODS = "GET, POST";
-const SELECT = "id, platform, status, scheduled_for, posted_at, platform_post_url, error_message, external_ref";
+const SELECT = "id, platform, status, scheduled_for, posted_at, platform_post_url, error_message, external_ref, media_paths";
 
 const Body = z.object({
   platform: z.enum(["linkedin", "instagram", "tiktok", "youtube", "facebook"]),
@@ -30,7 +42,21 @@ const Body = z.object({
   externalRef: z.string().trim().min(1).max(200).nullable().optional(),
   schedule: z.boolean().optional(),
   scheduledFor: z.string().datetime({ offset: true }).nullable().optional(),
+  mediaUrls: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(2000)
+        .refine(isAcceptableMediaUrl, "Each media URL must be a public https URL")
+    )
+    .max(MAX_POST_MEDIA)
+    .nullable()
+    .optional(),
 });
+
+// Platforms that cannot publish without an image.
+const NEEDS_MEDIA = new Set(["instagram"]);
 
 interface Row {
   id: string;
@@ -41,6 +67,7 @@ interface Row {
   platform_post_url: string | null;
   error_message: string | null;
   external_ref: string | null;
+  media_paths: string[] | null;
 }
 
 function out(r: Row) {
@@ -53,6 +80,7 @@ function out(r: Row) {
     platformPostUrl: r.platform_post_url,
     errorMessage: r.error_message,
     externalRef: r.external_ref,
+    mediaUrls: (r.media_paths ?? []).map(mediaPathToUrl).filter((u): u is string => Boolean(u)),
   };
 }
 
@@ -98,11 +126,26 @@ export async function POST(req: Request) {
     if (existing) return apiOk({ data: out(existing as Row), duplicate: true }, headers);
   }
 
+  const mediaUrls = [...new Set(b.mediaUrls ?? [])];
+  let mediaPaths: string[] = [];
+  if (mediaUrls.length) {
+    try {
+      mediaPaths = await importPostMedia(tenantSlug, mediaUrls);
+    } catch (err) {
+      if (err instanceof RemoteMediaError) {
+        const status = err.reason === "upload_failed" ? 502 : err.reason === "fetch_failed" ? 422 : 400;
+        return apiError(status, `Media rejected (${err.reason}): ${err.message}`, headers);
+      }
+      throw err;
+    }
+  }
+
   // Only schedule when a time was given, it is in the future and the
   // tenant has an account connected for that platform. Otherwise the post
   // waits as a draft, so nothing fails silently at publish time.
   let scheduledFor: Date | null = b.scheduledFor ? new Date(b.scheduledFor) : null;
   let schedule = Boolean(b.schedule && scheduledFor && scheduledFor.getTime() > Date.now());
+  if (NEEDS_MEDIA.has(b.platform) && !mediaPaths.length) schedule = false;
   if (schedule) {
     const { data: conn } = await admin
       .from("platform_connections")
@@ -120,6 +163,7 @@ export async function POST(req: Request) {
       tenant_slug: tenantSlug,
       platform: b.platform,
       content: b.content,
+      media_paths: mediaPaths,
       note: b.note ?? null,
       external_ref: b.externalRef ?? null,
       scheduled_for: scheduledFor.toISOString(),
@@ -135,7 +179,8 @@ export async function POST(req: Request) {
   if (schedule && isQStashConfigured() && daysUntil <= QSTASH_MAX_DELAY_DAYS) {
     try {
       const msgId = await enqueueAt({
-        url: appUrl(b.platform === "instagram" ? "/api/webhooks/qstash-ig-publish" : "/api/webhooks/qstash-publish"),
+        // Same webhook the Composer uses for every platform, Instagram included.
+        url: appUrl("/api/webhooks/qstash-publish"),
         body: { scheduledPostId: (row as Row).id, tenantSlug, platform: b.platform },
         notBefore: scheduledFor,
       });

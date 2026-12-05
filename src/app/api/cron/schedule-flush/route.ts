@@ -35,11 +35,10 @@ export async function GET(req: Request): Promise<Response> {
   let enqueued = 0;
   for (const post of posts) {
     try {
-      const webhookUrl = appUrl(
-        post.platform === "instagram"
-          ? "/api/webhooks/qstash-ig-publish"
-          : "/api/webhooks/qstash-publish"
-      );
+      // qstash-publish handles every platform, Instagram included (the
+      // ig-publish webhook is only the poll step of a container flow and
+      // needs a creationId this payload does not have).
+      const webhookUrl = appUrl("/api/webhooks/qstash-publish");
       const msgId = await enqueueAt({
         url: webhookUrl,
         body: {
