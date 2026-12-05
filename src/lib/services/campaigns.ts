@@ -101,13 +101,21 @@ export async function listCampaignsApi(
 export async function getCampaignSummaryApi(
   client: SupabaseClient,
   tenantSlug: string
-): Promise<CampaignSummary> {
+): Promise<CampaignSummary & { source: "manual_entry"; note: string }> {
+  // These totals come from the hand-typed `campaigns` table, not from a
+  // connected ad account (that is ad_accounts / ad_insights_daily, see
+  // pulse_ad_roas). Say so, so nobody reads typed-in or seed numbers as
+  // real Meta spend.
+  const label = {
+    source: "manual_entry" as const,
+    note: "Typed in by hand in Pulse, not read from an ad account. Use the ad platform endpoints for real spend.",
+  };
   const { data, error } = await client
     .from("campaigns")
     .select("*")
     .eq("tenant_slug", tenantSlug);
-  if (error || !data) return summarize([]);
-  return summarize(data.map(campaignRowTo));
+  if (error || !data) return { ...summarize([]), ...label };
+  return { ...summarize(data.map(campaignRowTo)), ...label };
 }
 
 export function summarize(campaigns: Campaign[]): CampaignSummary {

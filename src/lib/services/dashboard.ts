@@ -43,7 +43,7 @@ function reachFromMetrics(m: OwnMetricsPayload | null | undefined): number {
 async function computeAdSpendStat(
   client: SupabaseClient,
   tenantSlug: string
-): Promise<{ total: number; activeCount: number }> {
+): Promise<{ total: number; activeCount: number; manual: boolean }> {
   const { count: connectedAccounts } = await client
     .from("ad_accounts")
     .select("id", { count: "exact", head: true })
@@ -66,7 +66,7 @@ async function computeAdSpendStat(
         .eq("status", "active"),
     ]);
     const total = (insightsRes.data ?? []).reduce((sum, r) => sum + Number(r.spend ?? 0), 0);
-    return { total, activeCount: campaignsRes.data?.length ?? 0 };
+    return { total, activeCount: campaignsRes.data?.length ?? 0, manual: false };
   }
 
   const { data } = await client
@@ -77,6 +77,7 @@ async function computeAdSpendStat(
   return {
     total: (data ?? []).reduce((sum, c) => sum + Number(c.spend ?? 0), 0),
     activeCount: data?.length ?? 0,
+    manual: true,
   };
 }
 
@@ -186,9 +187,9 @@ export async function getDashboardStats(
       label: "Ad spend (active)",
       value: String(adSpendTotal),
       subtitle:
-        activeCampaigns > 0
+        (activeCampaigns > 0
           ? `${activeCampaigns} campaign${activeCampaigns === 1 ? "" : "s"} active`
-          : "No active campaigns",
+          : "No active campaigns") + (adSpendStat.manual && activeCampaigns > 0 ? " · typed in by hand, not from an ad account" : ""),
     },
     // Individual-account cards — aggregate engagement rate across own_post_metrics
     postsThisWeek: {
@@ -317,7 +318,8 @@ export async function getDashboardStatsApi(
       label: "Ad spend (active)",
       value: String(adSpendTotal),
       subtitle:
-        activeCampaigns > 0 ? `${activeCampaigns} campaign${activeCampaigns === 1 ? "" : "s"} active` : "No active campaigns",
+        (activeCampaigns > 0 ? `${activeCampaigns} campaign${activeCampaigns === 1 ? "" : "s"} active` : "No active campaigns") +
+        (adSpendStat.manual && activeCampaigns > 0 ? " · typed in by hand, not from an ad account" : ""),
     },
     postsThisWeek: {
       label: "Posts this week",
