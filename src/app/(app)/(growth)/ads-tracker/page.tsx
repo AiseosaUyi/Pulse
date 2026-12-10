@@ -21,6 +21,7 @@ import { formatCurrency } from "@/lib/utils/format";
 import { AddCampaignButton, DeleteCampaignButton } from "./client";
 import { AdCritiquePanel } from "./ad-critique";
 import { RealAdsSection } from "./real-ads-section";
+import { MonthlySpendSection } from "./monthly-spend-section";
 
 const statusBadge: Record<CampaignStatus, { variant: "active" | "overdue" | "opportunity" | "needs_posts" }> = {
   active: { variant: "active" },
@@ -44,7 +45,9 @@ function formatPeriod(start: string | null, end: string | null): string {
   return `${formatDate(start)} – ${formatDate(end)}`;
 }
 
-export default async function AdsTrackerPage() {
+export default async function AdsTrackerPage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
+  const { month: monthParam } = await searchParams;
+  const month = Array.isArray(monthParam) ? monthParam[0] : monthParam;
   const tenant = await getCurrentTenant();
   const campaigns = tenant ? await getCampaigns(tenant.slug) : [];
   const summary = summarize(campaigns);
@@ -76,6 +79,8 @@ export default async function AdsTrackerPage() {
           </Link>
         </div>
       )}
+
+      {tenant && hasRealAccounts && <MonthlySpendSection tenantSlug={tenant.slug} month={month} />}
 
       {tenant && hasRealAccounts && <RealAdsSection tenantSlug={tenant.slug} />}
 
