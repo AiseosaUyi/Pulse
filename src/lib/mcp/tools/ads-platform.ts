@@ -1,12 +1,14 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { requireToolScope, mcpToolResult, type ToolHandlerExtra } from "@/lib/api/mcp-context";
+import { requireToolScope, mcpToolResult, mcpToolError, type ToolHandlerExtra } from "@/lib/api/mcp-context";
 import { listAdAccountsForTenant } from "@/lib/services/ad-accounts";
 import { getAdCampaignRoas, getAdRoasSummary, setAdCampaignUtmMapping } from "@/lib/attribution/ads";
 import { listCompetitorAds, getCompetitorVariantCounts } from "@/lib/services/competitor-ads";
 import { listAdBudgetRules, createAdBudgetRule, setAdBudgetRuleEnabled, deleteAdBudgetRule, listAdBudgetRuleRuns } from "@/lib/services/ad-budget-rules";
 import { listAdAlerts, resolveAdAlert } from "@/lib/services/ad-alerts";
 import { getAdMonthlySpend } from "@/lib/services/ad-monthly-spend";
+import { getAdDailyInsights, getAdTimezone } from "@/lib/services/ad-daily-insights";
+import { resolveDailyRange } from "@/lib/ads/daily-insights";
 
 const BUDGET_RULE_METRICS = ["cpa", "roas", "ctr", "frequency", "spend", "cpm"] as const;
 const BUDGET_RULE_COMPARATORS = ["gt", "lt", "gte", "lte"] as const;
@@ -61,6 +63,29 @@ export function registerAdsPlatformTools(server: McpServer) {
       if (!gate.ok) return gate.error;
       const { tenantSlug } = gate.context;
       const result = await getAdMonthlySpend(tenantSlug, args.months ?? 12);
+      return mcpToolResult(result);
+    }
+  );
+
+  server.registerTool(
+    "pulse_ad_daily",
+    {
+      title: "Ad numbers per day and campaign",
+      description:
+        "Campaign-level ad numbers for each day in a range (since/until, YYYY-MM-DD, inclusive, at most 92 days; default the last 7 days ending today in the ad account's timezone). Each row: date, campaignId, campaignName, accountId, accountName, currency, spend, impressions, clicks, linkClicks, results (the platform's reported purchase conversions) and actions (Meta's raw action counts, e.g. messaging conversations started). Read-only.",
+      inputSchema: {
+        since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      },
+    },
+    async (args, extra: ToolHandlerExtra) => {
+      const gate = requireToolScope(extra, "analytics:read");
+      if (!gate.ok) return gate.error;
+      const { tenantSlug } = gate.context;
+      const timeZone = args.until ? undefined : await getAdTimezone(tenantSlug);
+      const range = resolveDailyRange(args.since, args.until, new Date(), timeZone);
+      if (!range.ok) return mcpToolError(range.error);
+      const result = await getAdDailyInsights(tenantSlug, range.since, range.until);
       return mcpToolResult(result);
     }
   );

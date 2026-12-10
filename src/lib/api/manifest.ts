@@ -89,6 +89,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   { method: "GET", path: "/api/v1/ads/accounts", scope: "analytics:read", description: "Real connected Meta/TikTok ad accounts for this tenant, with sync status." },
   { method: "GET", path: "/api/v1/ads/roas", scope: "analytics:read", description: "Blended ROAS: ad spend joined against Pulse's own order data (not the platform's self-reported ROAS), plus per-campaign breakdown with match confidence." },
   { method: "GET", path: "/api/v1/ads/monthly", scope: "analytics:read", description: "Campaign-level ad spend by calendar month (months 1-24, default 12, newest first, zeros for empty months) with per-campaign spend, impressions, clicks and results." },
+  { method: "GET", path: "/api/v1/ads/daily", scope: "analytics:read", description: "Campaign-level ad numbers per day (since/until YYYY-MM-DD, inclusive, max 92 days, default last 7 days): spend, impressions, clicks, link clicks, results and Meta's raw action counts." },
   { method: "GET", path: "/api/v1/ads/competitors", scope: "intel:read", description: "Competitor ads discovered via Meta's Ad Library, longest-running first." },
   { method: "GET", path: "/api/v1/ads/budget-rules", scope: "analytics:read", description: "Ad budget guardrail automation rules." },
   { method: "POST", path: "/api/v1/ads/budget-rules", scope: "publish:write", description: "Create an ad budget guardrail rule (pause/reallocate on a metric threshold held for N days)." },

@@ -473,6 +473,7 @@ the older manual `campaigns` table. `/api/v1/ads/*` reads/writes migration 094-0
 | GET | `/api/v1/ads/accounts` | `analytics:read` | Real connected Meta/TikTok ad accounts for this tenant, with sync status. |
 | GET | `/api/v1/ads/roas` | `analytics:read` | Blended ROAS — ad spend joined against Pulse's own order data, not the platform's self-reported number — plus per-campaign breakdown with match confidence (`confirmed`/`guessed`/`unmatched`). |
 | GET | `/api/v1/ads/monthly` | `analytics:read` | Campaign-level ad spend grouped by calendar month, newest first, with a per-campaign breakdown. |
+| GET | `/api/v1/ads/daily` | `analytics:read` | Campaign-level ad numbers per day and campaign, with Meta's raw action counts. |
 | GET | `/api/v1/ads/competitors` | `intel:read` | Competitor ads discovered via Meta's Ad Library, longest-running first (ad longevity as the profitability signal — exact spend isn't available for ordinary commercial ads). |
 | GET | `/api/v1/ads/budget-rules` | `analytics:read` | List ad budget guardrail automation rules. |
 | POST | `/api/v1/ads/budget-rules` | `publish:write` | Create a rule: pause/reallocate budget when a metric (CPA/ROAS/CTR/frequency/spend/CPM) crosses a threshold and holds for N consecutive days. |
@@ -497,6 +498,25 @@ with zeros when it had no spend. Response:
 tenant's ad accounts. Campaigns are sorted by spend descending and only included when spend > 0 or
 impressions > 0 that month. Spend for a campaign with no `ad_campaigns` row yet still counts, named
 `Unknown campaign <externalId>`. MCP twin: `pulse_ad_monthly` (`months`).
+
+**`GET /api/v1/ads/daily?since=2026-12-01&until=2026-12-07`**: `since` and `until` optional (YYYY-MM-DD,
+inclusive). `until` defaults to today in the ad account's timezone, `since` to 7 days ending at `until`. The
+range is at most 92 days; a bad date, `since` after `until` or a longer range is a 400. Reads campaign-level
+`ad_insights_daily` rows (dates already in the ad account's timezone) joined to `ad_campaigns` for the name.
+Rows are oldest day first, then by spend descending. Response:
+
+```json
+{"since":"2026-12-01","until":"2026-12-07","timezone":"Africa/Lagos","rows":[{"date":"2026-12-05",
+  "campaignId":"120...","campaignName":"Xmas CTWA","accountId":"act_...","accountName":"Sippy Life",
+  "currency":"NGN","spend":4500.5,"impressions":10000,"clicks":120,"linkClicks":98,"results":0,
+  "actions":[{"actionType":"onsite_conversion.messaging_conversation_started_7d","value":9}]}]}
+```
+
+`results` is the `conversions` column (purchase conversions only). `actions` is Meta's raw `actions` list for
+that day (from the stored payload, empty when the platform sent none), so a caller can count its own result type, for example
+messaging conversations started. A campaign with no `ad_campaigns` row yet is named
+`Unknown campaign <campaignId>`. Every connected ad account of the tenant is included; filter on `accountId`
+if you need one. MCP twin: `pulse_ad_daily` (`since`, `until`).
 
 **`GET /api/v1/ads/alerts?unresolvedOnly=true&limit=50`** — both filters optional.
 
@@ -965,6 +985,7 @@ No `pulse_save_weekly_review`: weekly reviews live in `weekly_digests`, where an
 | `pulse_ad_accounts` | `GET /ads/accounts` | `analytics:read` |
 | `pulse_ad_roas` | `GET /ads/roas` | `analytics:read` |
 | `pulse_ad_monthly` | `GET /ads/monthly` | `analytics:read` |
+| `pulse_ad_daily` | `GET /ads/daily` | `analytics:read` |
 | `pulse_set_ad_campaign_utm` | — (MCP-only) | `analytics:read` |
 | `pulse_competitor_ads` | `GET /ads/competitors` | `intel:read` |
 | `pulse_competitor_ad_variants` | — (MCP-only) | `intel:read` |
