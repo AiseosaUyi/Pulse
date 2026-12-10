@@ -455,6 +455,7 @@ the older manual `campaigns` table. `/api/v1/ads/*` reads/writes migration 094-0
 |---|---|---|---|
 | GET | `/api/v1/ads/accounts` | `analytics:read` | Real connected Meta/TikTok ad accounts for this tenant, with sync status. |
 | GET | `/api/v1/ads/roas` | `analytics:read` | Blended ROAS — ad spend joined against Pulse's own order data, not the platform's self-reported number — plus per-campaign breakdown with match confidence (`confirmed`/`guessed`/`unmatched`). |
+| GET | `/api/v1/ads/monthly` | `analytics:read` | Campaign-level ad spend grouped by calendar month, newest first, with a per-campaign breakdown. |
 | GET | `/api/v1/ads/competitors` | `intel:read` | Competitor ads discovered via Meta's Ad Library, longest-running first (ad longevity as the profitability signal — exact spend isn't available for ordinary commercial ads). |
 | GET | `/api/v1/ads/budget-rules` | `analytics:read` | List ad budget guardrail automation rules. |
 | POST | `/api/v1/ads/budget-rules` | `publish:write` | Create a rule: pause/reallocate budget when a metric (CPA/ROAS/CTR/frequency/spend/CPM) crosses a threshold and holds for N consecutive days. |
@@ -462,6 +463,23 @@ the older manual `campaigns` table. `/api/v1/ads/*` reads/writes migration 094-0
 
 **`GET /api/v1/ads/roas?days=30`** — `days` optional, defaults to 30. Returns `{ summary, campaigns }`;
 `summary.blendedRoas` is null until at least one campaign has matched spend.
+
+**`GET /api/v1/ads/monthly?months=12`**: `months` optional, 1 to 24, defaults to 12 (out-of-range values are
+clamped). Reads campaign-level `ad_insights_daily` rows and groups them by the stored `date` column's
+calendar month (`YYYY-MM`; dates are already in the ad account's timezone, Africa/Lagos for Sippy). The
+range ends at the current month in the account's timezone. Every month in the range appears, newest first,
+with zeros when it had no spend. Response:
+
+```json
+{"currency":"NGN","months":[{"month":"2026-12","spend":0,"impressions":0,"clicks":0,"results":0,
+  "campaigns":[{"externalId":"...","name":"...","accountName":"...","spend":0,"impressions":0,"clicks":0,"results":0}]}]}
+```
+
+`results` is the `ad_insights_daily.conversions` column (the platform's reported conversions/results count).
+`spend` is in the account currency (rounded to 2 decimals); `currency` is the most common currency across the
+tenant's ad accounts. Campaigns are sorted by spend descending and only included when spend > 0 or
+impressions > 0 that month. Spend for a campaign with no `ad_campaigns` row yet still counts, named
+`Unknown campaign <externalId>`. MCP twin: `pulse_ad_monthly` (`months`).
 
 **`GET /api/v1/ads/alerts?unresolvedOnly=true&limit=50`** — both filters optional.
 
@@ -921,6 +939,7 @@ from in `pulse_action_queue`'s output, not always `"engagement"`.
 |---|---|---|
 | `pulse_ad_accounts` | `GET /ads/accounts` | `analytics:read` |
 | `pulse_ad_roas` | `GET /ads/roas` | `analytics:read` |
+| `pulse_ad_monthly` | `GET /ads/monthly` | `analytics:read` |
 | `pulse_set_ad_campaign_utm` | — (MCP-only) | `analytics:read` |
 | `pulse_competitor_ads` | `GET /ads/competitors` | `intel:read` |
 | `pulse_competitor_ad_variants` | — (MCP-only) | `intel:read` |

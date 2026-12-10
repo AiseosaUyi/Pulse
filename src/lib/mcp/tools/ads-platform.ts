@@ -6,6 +6,7 @@ import { getAdCampaignRoas, getAdRoasSummary, setAdCampaignUtmMapping } from "@/
 import { listCompetitorAds, getCompetitorVariantCounts } from "@/lib/services/competitor-ads";
 import { listAdBudgetRules, createAdBudgetRule, setAdBudgetRuleEnabled, deleteAdBudgetRule, listAdBudgetRuleRuns } from "@/lib/services/ad-budget-rules";
 import { listAdAlerts, resolveAdAlert } from "@/lib/services/ad-alerts";
+import { getAdMonthlySpend } from "@/lib/services/ad-monthly-spend";
 
 const BUDGET_RULE_METRICS = ["cpa", "roas", "ctr", "frequency", "spend", "cpm"] as const;
 const BUDGET_RULE_COMPARATORS = ["gt", "lt", "gte", "lte"] as const;
@@ -44,6 +45,23 @@ export function registerAdsPlatformTools(server: McpServer) {
       const days = args.days ?? 30;
       const [summary, campaigns] = await Promise.all([getAdRoasSummary(tenantSlug, days), getAdCampaignRoas(tenantSlug, days)]);
       return mcpToolResult({ summary, campaigns });
+    }
+  );
+
+  server.registerTool(
+    "pulse_ad_monthly",
+    {
+      title: "Ad spend by calendar month",
+      description:
+        "Campaign-level ad spend grouped by calendar month (YYYY-MM, newest first, every month in range present with zeros when empty), with per-campaign spend, impressions, clicks and results (the platform's reported conversions). Spend is in the ad account's currency. Read-only.",
+      inputSchema: { months: z.number().int().min(1).max(24).optional() },
+    },
+    async (args, extra: ToolHandlerExtra) => {
+      const gate = requireToolScope(extra, "analytics:read");
+      if (!gate.ok) return gate.error;
+      const { tenantSlug } = gate.context;
+      const result = await getAdMonthlySpend(tenantSlug, args.months ?? 12);
+      return mcpToolResult(result);
     }
   );
 
