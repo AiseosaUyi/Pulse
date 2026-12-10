@@ -4,6 +4,8 @@
 // "today") because Meta/TikTok both revise attribution for 24-72h after a
 // click — re-pulling recent days catches those revisions instead of
 // freezing a post's numbers the moment it's first synced.
+// One-off backfill: ?since=YYYY-MM-DD[&until=YYYY-MM-DD][&account=<ad_accounts.id>]
+// pulls that range instead, in chunks of at most 30 days.
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listActiveAdAccounts, markAdAccountSynced, markAdAccountSyncError } from "@/lib/services/ad-accounts";
@@ -13,16 +15,11 @@ import { getMetaInsights } from "@/lib/composio/ads-executors";
 import { decryptToken } from "@/lib/integrations/platform-crypto";
 import { getTikTokInsights } from "@/lib/integrations/tiktok-ads";
 import type { AdInsightsLevel } from "@/lib/types/ads-platform";
+import { resolveInsightsWindow } from "@/lib/ads/insights-window";
 
 export const maxDuration = 300;
 
 const LEVELS: AdInsightsLevel[] = ["campaign", "adset", "ad"];
-const REVISION_WINDOW_DAYS = 3;
-
-function dateStr(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
 async function syncMetaInsights(
   tenantSlug: string,
   adAccountId: string,
@@ -73,10 +70,13 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const until = dateStr(new Date());
-  const since = dateStr(new Date(Date.now() - REVISION_WINDOW_DAYS * 24 * 60 * 60 * 1000));
+  const params = new URL(request.url).searchParams;
+  const window = resolveInsightsWindow({ since: params.get("since"), until: params.get("until") }, new Date());
+  if (!window.ok) return Response.json({ error: window.error }, { status: 400 });
+  const { since, until, chunks } = window;
 
-  const accounts = await listActiveAdAccounts();
+  const onlyAccount = params.get("account");
+  const accounts = (await listActiveAdAccounts()).filter((a) => !onlyAccount || a.id === onlyAccount);
   let synced = 0;
   let errors = 0;
 
@@ -85,11 +85,15 @@ export async function GET(request: Request): Promise<Response> {
       if (acc.platform === "meta") {
         const admin = createAdminClient();
         const { data } = await admin.from("ad_accounts").select("connected_account_id").eq("id", acc.id).single();
-        await syncMetaInsights(acc.tenantSlug, acc.id, acc.externalAccountId, data?.connected_account_id ?? null, since, until, acc.currency);
+        for (const c of chunks) {
+          await syncMetaInsights(acc.tenantSlug, acc.id, acc.externalAccountId, data?.connected_account_id ?? null, c.since, c.until, acc.currency);
+        }
       } else {
         const admin = createAdminClient();
         const { data } = await admin.from("ad_accounts").select("tiktok_connection_id").eq("id", acc.id).single();
-        await syncTikTokInsights(acc.tenantSlug, acc.id, acc.externalAccountId, data?.tiktok_connection_id ?? null, since, until, acc.currency);
+        for (const c of chunks) {
+          await syncTikTokInsights(acc.tenantSlug, acc.id, acc.externalAccountId, data?.tiktok_connection_id ?? null, c.since, c.until, acc.currency);
+        }
       }
       await markAdAccountSynced(acc.id, "insights");
       synced++;
@@ -101,5 +105,5 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  return Response.json({ synced, errors, total: accounts.length, since, until });
+  return Response.json({ synced, errors, total: accounts.length, since, until, chunks: chunks.length });
 }
