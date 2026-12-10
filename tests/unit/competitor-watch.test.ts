@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   instagramHandleFromUrl,
+  isFollowerDataStale,
   mentionCard,
   parseFollowerCount,
   pickFollowerUpdate,
@@ -43,11 +44,11 @@ describe("parsing", () => {
 describe("planning", () => {
   it("puts follower searches first and stays inside the weekly budget", () => {
     const plan = planWatchQueries([acme, beta], cfg);
-    expect(plan.map((q) => q.kind)).toEqual(["followers", "followers", "mentions", "mentions"]);
+    // beta has no stored handle: no follower search at all.
+    expect(plan.map((q) => q.kind)).toEqual(["followers", "mentions", "mentions"]);
     expect(plan[0].q).toBe('"acme.ng" instagram');
-    expect(plan[1].q).toBe('"Beta Drinks" instagram');
-    expect(plan[2].q).toBe('"acme.ng" Lagos');
-    expect(planWatchQueries([acme, beta], { ...cfg, weeklyQueryBudget: 3 })).toHaveLength(3);
+    expect(plan[1].q).toBe('"acme.ng" Lagos');
+    expect(planWatchQueries([acme, beta], { ...cfg, weeklyQueryBudget: 2 })).toHaveLength(2);
     expect(planWatchQueries([acme], { ...cfg, trackFollowers: false }).map((q) => q.kind)).toEqual(["mentions"]);
   });
 });
@@ -60,7 +61,17 @@ describe("picking", () => {
     ];
     expect(pickFollowerUpdate(results, acme)).toEqual({ handle: "acme.ng", followers: 45000 });
     expect(pickFollowerUpdate([r("https://www.instagram.com/acme.ng/", "Acme", "no count")], acme)).toBeNull();
-    expect(pickFollowerUpdate([r("https://www.instagram.com/betadrinksng/", "Beta Drinks", "3,400 Followers")], beta)).toEqual({ handle: "betadrinksng", followers: 3400 });
+    // No stored handle: a name match is never trusted (it once wrote "Jumia 0k").
+    expect(pickFollowerUpdate([r("https://www.instagram.com/betadrinksng/", "Beta Drinks", "3,400 Followers")], beta)).toBeNull();
+    // A zero count is never written.
+    expect(pickFollowerUpdate([r("https://www.instagram.com/acme.ng/", "Acme", "0 Followers")], acme)).toBeNull();
+  });
+
+  it("marks follower counts stale after 30 days", () => {
+    const now = new Date("2026-12-10T00:00:00Z");
+    expect(isFollowerDataStale("2026-12-01T00:00:00Z", now)).toBe(false);
+    expect(isFollowerDataStale("2026-11-01T00:00:00Z", now)).toBe(true);
+    expect(isFollowerDataStale(undefined, now)).toBe(true);
   });
 
   it("updates the instagram entry and keeps the rest", () => {

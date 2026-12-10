@@ -8,6 +8,12 @@ import type {
   TrendAnalysis,
   TrendApplicability,
 } from "@/lib/types/trends";
+import {
+  TREND_MAX_AGE_DAYS,
+  effectivePostDate,
+  filterTrends,
+  readTrendKeywords,
+} from "@/lib/trends/quality";
 
 interface Row {
   id: string;
@@ -25,6 +31,8 @@ interface Row {
   dismissed_reason: string | null;
   captured_at: string;
   created_at: string;
+  published_at?: string | null;
+  canonical_url?: string | null;
 }
 
 function rowTo(row: Row): TrendScout {
@@ -44,7 +52,59 @@ function rowTo(row: Row): TrendScout {
     dismissedReason: row.dismissed_reason,
     capturedAt: row.captured_at,
     createdAt: row.created_at,
+    publishedAt:
+      row.published_at ??
+      effectivePostDate({ url: row.external_url, capturedAt: row.captured_at })?.toISOString() ??
+      null,
   };
+}
+
+// How many recent rows to scan before the in-memory quality filter. A post
+// captured more than 14 days ago is at least that old, so the SQL window is
+// a safe prefilter; volume is ~10-20 rows a day per tenant.
+const QUALITY_SCAN_LIMIT = 500;
+
+async function tenantTrendKeywords(client: SupabaseClient, tenantSlug: string): Promise<string[]> {
+  const { data } = await client.from("tenants").select("settings").eq("slug", tenantSlug).maybeSingle();
+  return readTrendKeywords((data?.settings as Record<string, unknown> | null) ?? null);
+}
+
+/** Fresh (post at most 14 days old), one per canonical URL (newest capture
+ * wins), and matching the tenant's settings.trends.mustMatchAny when set. */
+export function applyTrendQuality(rows: Row[], keywords: string[], now: Date = new Date()): Row[] {
+  return filterTrends(
+    rows.map((r) => ({
+      row: r,
+      url: r.canonical_url ?? r.external_url,
+      title: r.title,
+      summary: r.summary,
+      hashtag: r.hashtag,
+      publishedAt: r.published_at ?? null,
+      capturedAt: r.captured_at,
+    })),
+    { now, keywords }
+  ).kept.map((k) => k.row);
+}
+
+async function queryQualityTrends(
+  client: SupabaseClient,
+  tenantSlug: string,
+  filter: { includeDismissed?: boolean; platform?: TrendPlatform; source?: TrendSource }
+): Promise<Row[]> {
+  const since = new Date(Date.now() - TREND_MAX_AGE_DAYS * 86_400_000).toISOString();
+  let query = client
+    .from("trend_scouts")
+    .select("*")
+    .eq("tenant_slug", tenantSlug)
+    .gte("captured_at", since)
+    .order("captured_at", { ascending: false })
+    .limit(QUALITY_SCAN_LIMIT);
+  if (!filter.includeDismissed) query = query.is("dismissed_at", null);
+  if (filter.platform) query = query.eq("platform", filter.platform);
+  if (filter.source) query = query.eq("source", filter.source);
+  const [{ data, error }, keywords] = await Promise.all([query, tenantTrendKeywords(client, tenantSlug)]);
+  if (error || !data) return [];
+  return applyTrendQuality(data as Row[], keywords);
 }
 
 export async function listTrendScouts(
@@ -57,18 +117,8 @@ export async function listTrendScouts(
   } = {}
 ): Promise<TrendScout[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from("trend_scouts")
-    .select("*")
-    .eq("tenant_slug", tenantSlug)
-    .order("captured_at", { ascending: false })
-    .limit(options.limit ?? 50);
-  if (!options.includeDismissed) query = query.is("dismissed_at", null);
-  if (options.platform) query = query.eq("platform", options.platform);
-  if (options.source) query = query.eq("source", options.source);
-  const { data, error } = await query;
-  if (error || !data) return [];
-  return (data as Row[]).map(rowTo);
+  const rows = await queryQualityTrends(supabase, tenantSlug, options);
+  return rows.slice(0, options.limit ?? 50).map(rowTo);
 }
 
 /** Client-injected, offset-paginated twin of listTrendScouts() for
@@ -87,18 +137,8 @@ export async function listTrendScoutsApi(
 ): Promise<{ data: TrendScout[]; total: number }> {
   const limit = filter.limit ?? 25;
   const offset = filter.offset ?? 0;
-  let query = client
-    .from("trend_scouts")
-    .select("*", { count: "exact" })
-    .eq("tenant_slug", tenantSlug)
-    .order("captured_at", { ascending: false })
-    .range(offset, offset + limit - 1);
-  if (!filter.includeDismissed) query = query.is("dismissed_at", null);
-  if (filter.platform) query = query.eq("platform", filter.platform);
-  if (filter.source) query = query.eq("source", filter.source);
-  const { data, error, count } = await query;
-  if (error || !data) return { data: [], total: 0 };
-  return { data: (data as Row[]).map(rowTo), total: count ?? 0 };
+  const rows = await queryQualityTrends(client, tenantSlug, filter);
+  return { data: rows.slice(offset, offset + limit).map(rowTo), total: rows.length };
 }
 
 export async function getTrendScout(

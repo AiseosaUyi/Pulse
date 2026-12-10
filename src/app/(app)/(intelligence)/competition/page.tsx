@@ -85,8 +85,11 @@ export default async function CompetitionPage() {
                               {platformLabels[p.platform]}
                             </span>
                             <div className="text-right">
-                              <span className="text-foreground text-sm font-medium">
-                                {p.followers.toLocaleString()}
+                              <span
+                                className="text-foreground text-sm font-medium"
+                                title={p.stale ? "Not checked in the last 30 days" : undefined}
+                              >
+                                {p.stale || !p.followers ? "Not checked" : p.followers.toLocaleString()}
                               </span>
                               <span className="text-text-muted text-xs ml-2">{p.engagementRate}</span>
                             </div>

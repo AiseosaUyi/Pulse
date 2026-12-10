@@ -38,6 +38,7 @@ Comma-separated on the token; `admin` implies every scope.
 | `content:read` / `content:write` | Briefs, content calendar, blog posts, captions |
 | `seo:read` / `seo:write` | SEO recommendations, rank tracking, topical map (`seo:write` is reserved — no write endpoint exists yet) |
 | `intel:read` | Intel feed, trends, competitors |
+| `intel:write` | Record trends, intel cards, upsert competitors (research runs). Not in the default token scopes. |
 | `analytics:read` | Analytics overview, per-post insights, weekly review |
 | `publish:read` / `publish:write` | Publish queue, media, recording published posts + metrics |
 | `engage:read` / `engage:write` | Inbox, reply drafts, marking replies handled |
@@ -391,8 +392,24 @@ found for this tenant. Unchanged — an alias for `POST /api/v1/inbox/:id/status
 | Method | Path | Scope | Description |
 |---|---|---|---|
 | GET | `/api/v1/intel/feed` | `intel:read` | Competitor intel signals (filter `contentType`/`since`). |
-| GET | `/api/v1/trends` | `intel:read` | Current viral/trend signals (filter `platform`/`source`). |
-| GET | `/api/v1/competitors` | `intel:read` | The tenant's tracked competitor set. |
+| GET | `/api/v1/trends` | `intel:read` | Current viral/trend signals (filter `platform`/`source`). Only posts from the last 14 days (post date, decoded from the post id when not stored, else captured date), one per canonical URL, and on-topic when the tenant set `settings.trends.mustMatchAny`. |
+| POST | `/api/v1/trends` | `intel:write` | Record research-run trends (batch of 1-50). |
+| POST | `/api/v1/intel/cards` | `intel:write` | Record one Intel Feed card for a tracked competitor. |
+| GET | `/api/v1/competitors` | `intel:read` | The tenant's tracked competitor set. Each platform entry has `stale: true` when its follower count was never checked or is older than 30 days (hide it); each competitor has `active` and `notes`. |
+| POST | `/api/v1/competitors/upsert` | `intel:write` | Create or update a competitor by name. Never deletes. |
+
+**`POST /api/v1/trends`** body `{ "items": [{ "platform": "instagram|tiktok|twitter|x", "url": "https://...", "title": "...", "summary": "...", "published_at": "2026-12-09T18:00:00Z", "source": "optional label", "relevance_note": "optional", "hashtag": "optional", "metrics": { "views": 1200 } }] }`.
+Returns `{ "inserted": [{ "index": 0, "id": "...", "url": "..." }], "rejected": [{ "index": 1, "url": "...", "reason": "stale|future_date|duplicate|off_topic" }] }`
+(201 when anything was inserted). `published_at` is required; posts older than 14 days are rejected; URLs are deduped (canonical form, against the
+last 90 days and within the batch); when the workspace has relevance keywords, an item must mention one (title, summary, hashtag or relevance_note).
+
+**`POST /api/v1/intel/cards`** body `{ "competitor_id": "uuid" | "competitor_name": "...", "url": "https://...", "published_at": "ISO", "kind": "promo|price|post|news|ad", "summary": "...", "price_ngn": 15000, "product": "..." }`.
+The competitor must already be tracked (404 otherwise). `published_at` within 30 days. A URL already recorded returns `{ "ok": true, "id": "...", "duplicate": true }`.
+
+**`POST /api/v1/competitors/upsert`** body `{ "name": "...", "website": "...", "instagram_handle": "@handle", "notes": "...", "type": "direct|aspirational|adjacent", "active": true }`.
+Matched by name (case-insensitive). Returns `{ "id", "created", "active" }`. Nothing is ever deleted: `active: false` deactivates (the weekly competitor
+watch then skips it). A changed Instagram handle moves the old count under `previous` and resets the shown count until the next weekly check; follower
+counts are only ever written from the profile whose handle equals the stored handle.
 
 **`GET /api/v1/intel/feed?contentType=reel&since=2026-07-01T00:00:00Z&limit=25&offset=0`**
 
@@ -494,6 +511,7 @@ a sync or a rule evaluation manually.
 |---|---|---|---|
 | GET | `/api/v1/briefs` | `content:read` | List content briefs (filter `status`). |
 | POST | `/api/v1/briefs` | `content:write` | Generate a content brief from an existing intel card. |
+| POST | `/api/v1/briefs/save` | `content:write` | Save a brief written by a research run as a draft (`title`, `platform`, `content_type`, `outline[]`, `draft_content?`, `seo_keywords[]?`, `intel_card_id?`). No AI call; returns `{ "ok": true, "briefId" }`. |
 | GET | `/api/v1/content-calendar` | `content:read` | Upcoming `content_slots` for the tenant (available to every tenant — see `src/lib/content-calendar/tenant-config.ts`). |
 | GET | `/api/v1/blog-posts` | `content:read` | List blog posts (filter `status`). |
 | GET | `/api/v1/blog-posts/:id` | `content:read` | Single blog post + its latest saved version. |
@@ -914,6 +932,13 @@ from in `pulse_action_queue`'s output, not always `"engagement"`.
 | `pulse_intel_feed` | `GET /intel/feed` | `intel:read` |
 | `pulse_trends` | `GET /trends` | `intel:read` |
 | `pulse_competitors` | `GET /competitors` | `intel:read` |
+| `pulse_record_trends` | `POST /trends` | `intel:write` |
+| `pulse_record_intel_card` | `POST /intel/cards` | `intel:write` |
+| `pulse_upsert_competitor` | `POST /competitors/upsert` | `intel:write` |
+| `pulse_save_brief` | `POST /briefs/save` | `content:write` |
+
+No `pulse_save_weekly_review`: weekly reviews live in `weekly_digests`, where an unsent row (`email_sent_at is null`) is emailed by the
+`weekly-email` cron and the weekly-digest cron upserts by `week_of`, so an external write would trigger the weekly email to the workspace members and race the generator.
 
 **SEO**
 

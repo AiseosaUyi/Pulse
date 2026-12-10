@@ -3,7 +3,7 @@
 
 import { generateText } from "ai";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getModel } from "@/lib/ai/gateway";
+import { estimateCostUsd, getModel, getModelId, logAiCall } from "@/lib/ai/gateway";
 import { getBrandContext, buildPositioningBlock } from "@/lib/ai/brand-positioning";
 import { brevo } from "@/lib/email/brevo";
 import { spikeAlertHtml } from "@/lib/email/spike-alert-email";
@@ -46,14 +46,38 @@ export async function sendSpikeAlert(params: {
   const voiceHint = voice?.tone ? `Tone: ${voice.tone}.` : "";
 
   let yourAngle = `Use a similar ${contentType} format to create original content for your audience.`;
+  const modelId = getModelId("scoring");
+  const started = Date.now();
   try {
-    const { text } = await generateText({
+    const { text, usage } = await generateText({
       model: getModel("scoring"),
-      prompt: `${positioningBlock}\n${voiceHint}\n\n${competitorName} posted a ${contentType} on ${platform} that got ${multiplier.toFixed(1)}x their average engagement. Summary: ${summary}\n\nIn 2-3 sentences, suggest a specific post idea for this brand that uses the same energy and format but is completely original — no mention of competitors. Be concrete: format, what to show/say, the hook.`,
+      prompt: `${positioningBlock}\n${voiceHint}\n\n${competitorName} posted a ${contentType} on ${platform} that got ${multiplier.toFixed(1)}x their average engagement. Summary: ${summary}\n\nIn 2-3 sentences, suggest a specific post idea for this brand that uses the same energy and format but is completely original, with no mention of competitors. Be concrete: format, what to show or say, the hook.`,
     });
     yourAngle = text.trim();
-  } catch {
-    // Fall back to generic guidance — don't block the alert send
+    const inputTokens = usage?.inputTokens ?? 0;
+    const outputTokens = usage?.outputTokens ?? 0;
+    await logAiCall({
+      tenantSlug,
+      purpose: "scoring",
+      feature: "spike_alert_angle",
+      model: modelId,
+      inputTokens,
+      outputTokens,
+      costUsd: estimateCostUsd(modelId, { inputTokens, outputTokens }),
+      durationMs: Date.now() - started,
+      success: true,
+    }).catch(() => {});
+  } catch (err) {
+    // Fall back to generic guidance; don't block the alert send.
+    await logAiCall({
+      tenantSlug,
+      purpose: "scoring",
+      feature: "spike_alert_angle",
+      model: modelId,
+      durationMs: Date.now() - started,
+      success: false,
+      errorMessage: err instanceof Error ? err.message.slice(0, 500) : String(err),
+    }).catch(() => {});
   }
 
   const composerUrl = `https://pulse.gruve.events/composer?angle=${encodeURIComponent(yourAngle.slice(0, 200))}`;
@@ -69,7 +93,7 @@ export async function sendSpikeAlert(params: {
     composerUrl,
   });
 
-  const subject = `⚡ ${competitorName} just hit ${multiplier.toFixed(1)}x — here's your angle`;
+  const subject = `⚡ ${competitorName} just hit ${multiplier.toFixed(1)}x: here's your angle`;
 
   for (const email of ownerEmails) {
     try {
@@ -83,7 +107,7 @@ export async function sendSpikeAlert(params: {
         htmlContent: html,
       });
     } catch {
-      // Non-critical — don't throw; cron / action can proceed
+      // Non-critical: don't throw; cron or action can proceed
     }
   }
 }

@@ -6,9 +6,9 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import {
+  LIGHT_SYNTHESIS_MODEL_ID,
   estimateCostUsd,
-  getModel,
-  getModelId,
+  getLightSynthesisModel,
   logAiCall,
 } from "@/lib/ai/gateway";
 import type { BrandVoice } from "@/lib/ai/brand-voice";
@@ -127,8 +127,8 @@ export interface WeeklyReviewResult {
 export async function synthesizeWeeklyReview(
   input: WeeklyReviewInput
 ): Promise<WeeklyReviewResult> {
-  const model = getModel("synthesis");
-  const modelId = getModelId("synthesis");
+  const model = getLightSynthesisModel();
+  const modelId = LIGHT_SYNTHESIS_MODEL_ID;
   const started = Date.now();
 
   const system = buildSystem(input);

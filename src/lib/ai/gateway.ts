@@ -71,6 +71,14 @@ export function getModel(purpose: Purpose): LanguageModel {
   }
 }
 
+// Short structured synthesis (trend analysis, weekly digest, weekly business
+// review): gpt-4.1-mini, about 5x cheaper than gpt-4.1 with the same output
+// schema. Logged under purpose "synthesis" so ai-usage history stays one row.
+export const LIGHT_SYNTHESIS_MODEL_ID = "openai/gpt-4.1-mini";
+export function getLightSynthesisModel(): LanguageModel {
+  return openai("gpt-4.1-mini");
+}
+
 export function getModelId(purpose: Purpose): string {
   switch (purpose) {
     case "synthesis":

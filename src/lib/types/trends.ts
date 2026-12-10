@@ -33,4 +33,6 @@ export interface TrendScout {
   dismissedReason: string | null;
   capturedAt: string;
   createdAt: string;
+  /** When the post went up: stored, decoded from the post id, else captured date. */
+  publishedAt?: string | null;
 }

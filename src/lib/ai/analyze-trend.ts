@@ -1,9 +1,9 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import {
+  LIGHT_SYNTHESIS_MODEL_ID,
   estimateCostUsd,
-  getModel,
-  getModelId,
+  getLightSynthesisModel,
   logAiCall,
 } from "@/lib/ai/gateway";
 import type { BrandVoice } from "@/lib/ai/brand-voice";
@@ -31,8 +31,8 @@ interface AnalyzeInput {
 export async function analyzeTrend(
   input: AnalyzeInput
 ): Promise<AnalyzedTrend> {
-  const model = getModel("synthesis");
-  const modelId = getModelId("synthesis");
+  const model = getLightSynthesisModel();
+  const modelId = LIGHT_SYNTHESIS_MODEL_ID;
   const started = Date.now();
 
   const voiceBlock = input.voice

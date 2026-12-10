@@ -15,6 +15,7 @@ import {
   truncate,
 } from "@/lib/scrape/helpers";
 import type { ScrapedTrend } from "@/lib/scrape/tiktok-creative-center";
+import { instagramShortcodeDate, parseLooseDate, postDateFromUrl } from "@/lib/trends/quality";
 
 export async function scrapeInstagramTopPosts(
   hashtags: string[],
@@ -100,6 +101,11 @@ export async function scrapeInstagramTopPosts(
         const owner = probe<string>(item, "ownerUsername", "username", "owner.username");
         const url = probe<string>(item, "url", "shortcode_url", "permalink");
         const caption = probe<string>(item, "caption", "text", "description") ?? "";
+        const shortCode = probe<string>(item, "shortCode", "shortcode", "code");
+        const published =
+          parseLooseDate(probe<string | number>(item, "timestamp", "takenAtTimestamp", "taken_at_timestamp", "takenAt")) ??
+          (shortCode ? instagramShortcodeDate(shortCode) : null) ??
+          postDateFromUrl(url);
 
         out.push({
           platform: "instagram",
@@ -112,6 +118,7 @@ export async function scrapeInstagramTopPosts(
           likes,
           comments,
           owner_handle: owner,
+          published_at: published?.toISOString(),
         });
       }
     }

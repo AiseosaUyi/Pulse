@@ -1,12 +1,13 @@
 import { requireApiContext } from "@/lib/api/context";
 import { corsHeaders, corsPreflight } from "@/lib/api/cors";
-import { apiError, apiPaginated, readPagination } from "@/lib/api/respond";
+import { apiError, apiOk, apiPaginated, readPagination } from "@/lib/api/respond";
 import { listTrendScoutsApi } from "@/lib/services/trends";
+import { recordTrends, recordTrendsSchema } from "@/lib/services/intel-writes";
 import type { TrendPlatform, TrendSource } from "@/lib/types/trends";
 
 export const dynamic = "force-dynamic";
 
-const METHODS = "GET";
+const METHODS = "GET, POST";
 const PLATFORMS: readonly TrendPlatform[] = ["instagram", "tiktok", "twitter"];
 const SOURCES: readonly TrendSource[] = ["creative_center", "hashtag_scout", "manual"];
 
@@ -49,4 +50,19 @@ export async function GET(req: Request) {
   });
   const nextOffset = offset + data.length;
   return apiPaginated(data, nextOffset < total ? String(nextOffset) : null, headers);
+}
+
+// POST intel:write  { items: [...] } research-run trends. Twin of the MCP
+// tool pulse_record_trends: published_at within 14 days, canonical URL
+// dedupe and relevance keywords are enforced server side.
+export async function POST(req: Request) {
+  const ctx = await requireApiContext(req, "intel:write", METHODS);
+  if (!ctx.ok) return ctx.response;
+  const { tenantSlug, admin } = ctx.context;
+  const headers = corsHeaders(METHODS);
+
+  const parsed = recordTrendsSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return apiError(400, "Invalid body", headers, parsed.error.issues);
+  const result = await recordTrends(admin, tenantSlug, parsed.data.items);
+  return apiOk(result, headers, result.inserted.length > 0 ? 201 : 200);
 }

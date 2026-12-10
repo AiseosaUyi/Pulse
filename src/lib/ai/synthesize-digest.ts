@@ -8,7 +8,7 @@ import type {
   RecommendedAction,
 } from "@/lib/types/insights";
 
-const MODEL = "gpt-4.1";
+const MODEL = "gpt-4.1-mini";
 const MODEL_ID = `openai/${MODEL}`;
 
 export const synthesisSchema = z.object({

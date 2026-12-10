@@ -1,4 +1,5 @@
-// Hourly cron: pulls daily performance rows for every active ad account
+// Every 6 hours (was hourly; hourly used about 6,500 of Composio's 10,000
+// free calls a month): pulls daily performance rows for every active ad account
 // across all three levels (campaign/adset/ad) and upserts into
 // ad_insights_daily. Runs a rolling 3-day window every time (not just
 // "today") because Meta/TikTok both revise attribution for 24-72h after a
@@ -16,6 +17,7 @@ import { decryptToken } from "@/lib/integrations/platform-crypto";
 import { getTikTokInsights } from "@/lib/integrations/tiktok-ads";
 import type { AdInsightsLevel } from "@/lib/types/ads-platform";
 import { resolveInsightsWindow } from "@/lib/ads/insights-window";
+import { isProviderBlockedToday, noteProviderError } from "@/lib/providers/provider-blocks";
 
 export const maxDuration = 300;
 
@@ -79,8 +81,18 @@ export async function GET(request: Request): Promise<Response> {
   const accounts = (await listActiveAdAccounts()).filter((a) => !onlyAccount || a.id === onlyAccount);
   let synced = 0;
   let errors = 0;
+  let skipped = 0;
+
+  // Composio answered with a quota/billing error earlier today: leave Meta
+  // accounts alone until tomorrow (TikTok is direct and unaffected).
+  const blockAdmin = createAdminClient();
+  let composioBlocked = await isProviderBlockedToday(blockAdmin, "composio");
 
   for (const acc of accounts) {
+    if (acc.platform === "meta" && composioBlocked) {
+      skipped++;
+      continue;
+    }
     try {
       if (acc.platform === "meta") {
         const admin = createAdminClient();
@@ -100,10 +112,23 @@ export async function GET(request: Request): Promise<Response> {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("[sync-ad-insights] failed for account", acc.id, msg);
+      if (acc.platform === "meta") {
+        const reason = await noteProviderError(blockAdmin, "composio", msg);
+        if (reason) composioBlocked = reason;
+      }
       await markAdAccountSyncError(acc.id, msg);
       errors++;
     }
   }
 
-  return Response.json({ synced, errors, total: accounts.length, since, until, chunks: chunks.length });
+  return Response.json({
+    synced,
+    errors,
+    skipped,
+    composioBlocked: composioBlocked ?? null,
+    total: accounts.length,
+    since,
+    until,
+    chunks: chunks.length,
+  });
 }
