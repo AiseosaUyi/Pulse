@@ -65,8 +65,11 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
 
   // Intelligence
   { method: "GET", path: "/api/v1/intel/feed", scope: "intel:read", description: "Competitor intel signals (filter contentType/since)." },
-  { method: "GET", path: "/api/v1/trends", scope: "intel:read", description: "Current viral/trend signals (filter platform/source)." },
-  { method: "GET", path: "/api/v1/competitors", scope: "intel:read", description: "The tenant's tracked competitor set (snapshot; Instagram followers refreshed weekly when competitor watch is on, no computed deltas)." },
+  { method: "GET", path: "/api/v1/trends", scope: "intel:read", description: "Current viral/trend signals (filter platform/source). Only posts from the last 14 days, one per URL, on-topic when the tenant set settings.trends.mustMatchAny." },
+  { method: "POST", path: "/api/v1/trends", scope: "intel:write", description: "Record research-run trends ({ items: [{ platform, url, title, summary, published_at, source?, relevance_note?, hashtag?, metrics? }] }, 1-50). Stale (>14 days), duplicate-URL and off-topic items are rejected with a reason." },
+  { method: "POST", path: "/api/v1/intel/cards", scope: "intel:write", description: "Record one Intel Feed card (competitor_id or competitor_name, url, published_at within 30 days, kind promo|price|post|news|ad, summary, price_ngn?, product?). Duplicate URL returns the existing card." },
+  { method: "POST", path: "/api/v1/competitors/upsert", scope: "intel:write", description: "Create or update a competitor by name (website, instagram_handle, notes, type, active). Never deletes; active: false deactivates." },
+  { method: "GET", path: "/api/v1/competitors", scope: "intel:read", description: "The tenant's tracked competitor set (snapshot; Instagram followers refreshed weekly when competitor watch is on, no computed deltas). Each platform entry carries stale: true when its count is older than 30 days; each competitor carries active and notes." },
   { method: "POST", path: "/api/v1/competitors", scope: "admin", description: "Add a competitor (name, website, type, threatLevel, instagramHandle, strengths, weaknesses). Add-only: an existing name returns the existing row." },
   { method: "GET", path: "/api/v1/config", scope: "intel:read | sales:read | seo:read", description: "The tenant's research settings: finder (targets, areas, cities, city source, weekly budget), competitorWatch and seoRankCheck, stored values over defaults." },
   { method: "PATCH", path: "/api/v1/config", scope: "admin", description: "Merge changes into the tenant's research settings ({ finder?, competitorWatch?, seoRankCheck? }, any subset of fields)." },
@@ -95,6 +98,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   // Content
   { method: "GET", path: "/api/v1/briefs", scope: "content:read", description: "List content briefs (filter status)." },
   { method: "POST", path: "/api/v1/briefs", scope: "content:write", description: "Generate a content brief from an existing intel card." },
+  { method: "POST", path: "/api/v1/briefs/save", scope: "content:write", description: "Save a brief written by a research run as a draft (title, platform, content_type, outline, draft_content?, seo_keywords?, intel_card_id?). No AI call." },
   { method: "GET", path: "/api/v1/content-calendar", scope: "content:read", description: "Upcoming content_slots for the tenant (individual-persona feature — allowlist-gated, same as the app)." },
   { method: "POST", path: "/api/v1/content-calendar", scope: "content:write", description: "Generate the next batch of content_slots (batchSize 1-10, default 10; optional one-off instruction) via the self-correcting generation loop." },
   { method: "GET", path: "/api/v1/blog-posts", scope: "content:read", description: "List blog posts (filter status)." },

@@ -15,6 +15,12 @@ import { getBrandVoice } from "@/lib/ai/brand-voice";
 import { getBrandPositioning } from "@/lib/ai/brand-positioning";
 import { getBrandVoiceHealth } from "@/lib/services/brand-voice-health";
 import { getOutboundFilters } from "@/lib/server/outbound-filters";
+import {
+  PROVIDER_FIX_HINTS,
+  PROVIDER_LABELS,
+  listRecentProviderBlocks,
+  type BlockableProvider,
+} from "@/lib/providers/provider-blocks";
 
 export type SetupItemKind = "key" | "sign-in" | "info" | "decision" | "access";
 export type SetupItemPriority = "P0" | "P1" | "P2";
@@ -55,7 +61,35 @@ interface CheckDefinition {
   href?: string;
   /** Which persona(s) this check applies to. Omitted = both. */
   surfaces?: Array<"startup" | "individual">;
+  /** Leave the item out entirely while it is done (alerts, not setup steps). */
+  hideWhenDone?: boolean;
   detect: (ctx: CheckContext) => Promise<boolean>;
+}
+
+// Paid provider billing/quota blocks (provider_blocks, mig 123). Shown only
+// while a block was recorded today or yesterday; hidden otherwise.
+const providerBlocksCache = new WeakMap<object, ReturnType<typeof listRecentProviderBlocks>>();
+function recentBlocks(ctx: CheckContext) {
+  let p = providerBlocksCache.get(ctx);
+  if (!p) {
+    p = listRecentProviderBlocks(ctx.admin, 2);
+    providerBlocksCache.set(ctx, p);
+  }
+  return p;
+}
+
+function providerBlockCheck(provider: BlockableProvider): CheckDefinition {
+  return {
+    key: `provider_block_${provider}`,
+    label: `${PROVIDER_LABELS[provider]} is blocked: billing or quota`,
+    hint: PROVIDER_FIX_HINTS[provider],
+    unblocks: `Every job that uses ${PROVIDER_LABELS[provider]}. Pulse skips it for the rest of the day after the first error, then tries again tomorrow.`,
+    priority: "P0",
+    kind: "access",
+    href: "/settings/system-health",
+    hideWhenDone: true,
+    detect: async (ctx) => !(await recentBlocks(ctx)).some((b) => b.provider === provider),
+  };
 }
 
 async function rowExists(
@@ -211,6 +245,9 @@ const CHECK_DEFINITIONS: CheckDefinition[] = [
     kind: "access",
     detect: async () => Boolean(process.env.CRON_ALERT_EMAIL),
   },
+  providerBlockCheck("apify"),
+  providerBlockCheck("serper"),
+  providerBlockCheck("composio"),
 ];
 
 /** Cached per request: the sidebar badge and the dashboard banner share one run. */
@@ -236,18 +273,24 @@ export const getSetupStatus = cache(async function getSetupStatus(
     (def) => !def.surfaces || def.surfaces.includes(accountType)
   );
 
-  const items: SetupItem[] = await Promise.all(
+  const evaluated = await Promise.all(
     applicable.map(async (def) => ({
-      key: def.key,
-      label: def.label,
-      done: await def.detect(ctx).catch(() => false),
-      href: def.href,
-      hint: def.hint,
-      unblocks: def.unblocks,
-      priority: def.priority,
-      kind: def.kind,
+      hideWhenDone: def.hideWhenDone === true,
+      item: {
+        key: def.key,
+        label: def.label,
+        done: await def.detect(ctx).catch(() => false),
+        href: def.href,
+        hint: def.hint,
+        unblocks: def.unblocks,
+        priority: def.priority,
+        kind: def.kind,
+      } satisfies SetupItem,
     }))
   );
+  const items: SetupItem[] = evaluated
+    .filter((e) => !(e.hideWhenDone && e.item.done))
+    .map((e) => e.item);
 
   // P0 first, then P1/P2; within a tier, not-done before done.
   const priorityRank: Record<SetupItemPriority, number> = { P0: 0, P1: 1, P2: 2 };

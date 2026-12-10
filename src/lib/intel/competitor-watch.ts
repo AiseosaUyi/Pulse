@@ -3,12 +3,15 @@
 // check and outbound discovery), no site: operator (the free tier rejects
 // it), inside the tenant's own weekly query budget:
 //
-// 1. Followers: one search per competitor, "<handle or name> instagram".
-//    Google's snippet for an Instagram profile reads "45K Followers, ...",
-//    so the follower count and the date checked on the competitor's
-//    instagram entry become real and current. Nothing is written when no
-//    profile snippet shows a count (the old number and date stay, so a
-//    stale number still reads as stale).
+// 1. Followers: one search per competitor that has a stored Instagram
+//    handle, "<handle> instagram". Google's snippet for an Instagram profile
+//    reads "45K Followers, ...", so the follower count and the date checked
+//    become real and current. A count is written only from the profile
+//    whose handle equals the stored handle, and only when it is above zero
+//    (a name match once wrote "Jumia 0k" from someone else's profile).
+//    Competitors without a handle get no follower search at all. Nothing is
+//    written when no profile snippet shows a count; readers treat a count
+//    older than 30 days as stale (FOLLOWERS_STALE_DAYS).
 // 2. Mentions: one search per competitor, "<name> <newsTerms>". Results on
 //    other sites that name the competitor and are new to the tenant become
 //    Intel Feed cards (source 'api', platform 'blog'). No AI call.
@@ -77,7 +80,8 @@ export function planWatchQueries(competitors: WatchCompetitor[], cfg: Pick<Compe
   for (const c of competitors) {
     if (cfg.trackFollowers) {
       const h = instagramHandleOf(c);
-      out.push({ competitorId: c.id, kind: "followers", q: h ? `"${h}" instagram` : `"${c.name}" instagram` });
+      // No stored handle: nothing to verify a profile against, so no search.
+      if (h) out.push({ competitorId: c.id, kind: "followers", q: `"${h}" instagram` });
     }
   }
   const mentions: WatchQuery[] = cfg.trackMentions
@@ -87,16 +91,27 @@ export function planWatchQueries(competitors: WatchCompetitor[], cfg: Pick<Compe
   return [...out, ...mentions].slice(0, Math.max(0, cfg.weeklyQueryBudget));
 }
 
-/** Followers and handle from one follower search, or null when no profile snippet shows a count. */
+/** Days after which a follower count is stale and readers should hide it. */
+export const FOLLOWERS_STALE_DAYS = 30;
+
+/** True when a platform entry's count was never checked or was checked more than 30 days ago. */
+export function isFollowerDataStale(lastChecked: string | null | undefined, now: Date = new Date()): boolean {
+  if (!lastChecked) return true;
+  const t = new Date(lastChecked).getTime();
+  if (!Number.isFinite(t)) return true;
+  return now.getTime() - t > FOLLOWERS_STALE_DAYS * 86_400_000;
+}
+
+/** Followers from the competitor's own profile (handle equals the stored
+ * handle), or null. No stored handle means no update, ever. */
 export function pickFollowerUpdate(results: SerpResult[], c: WatchCompetitor): { handle: string; followers: number } | null {
   const known = instagramHandleOf(c);
-  const nameWords = c.name.toLowerCase().replace(/\.[a-z]{2,3}$/, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  if (!known) return null;
   for (const r of results) {
     const handle = instagramHandleFromUrl(r.url);
-    if (!handle) continue;
-    if (known ? handle !== known : !nameWords.some((w) => handle.includes(w) || r.title.toLowerCase().includes(w))) continue;
+    if (!handle || handle !== known) continue;
     const followers = parseFollowerCount(`${r.snippet} ${r.title}`);
-    if (followers !== null) return { handle, followers };
+    if (followers !== null && followers > 0) return { handle, followers };
   }
   return null;
 }
@@ -179,9 +194,10 @@ export async function runCompetitorWatch(
   const cost = opts.costPerQueryUsd ?? 0.001;
   const out: WatchRunResult = { competitors: 0, queries: 0, followersUpdated: 0, cardsAdded: 0, estCostUsd: 0, errors: [] };
 
-  const { data: rows, error } = await admin.from("competitors").select("id, name, website, type, platforms").eq("tenant_id", tenantSlug);
+  // select * so this works before and after migration 123 adds `active`.
+  const { data: rows, error } = await admin.from("competitors").select("*").eq("tenant_id", tenantSlug);
   if (error) throw new Error(`competitors read: ${error.message}`);
-  const competitors: WatchCompetitor[] = (rows ?? []).map((r) => ({
+  const competitors: WatchCompetitor[] = (rows ?? []).filter((r) => r.active !== false).map((r) => ({
     id: String(r.id),
     name: String(r.name),
     website: (r.website as string | null) ?? null,

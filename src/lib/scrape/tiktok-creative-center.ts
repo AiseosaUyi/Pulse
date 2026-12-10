@@ -16,6 +16,7 @@ import {
   extractHashtagsFromText,
   truncate,
 } from "@/lib/scrape/helpers";
+import { parseLooseDate, postDateFromUrl, tiktokIdDate } from "@/lib/trends/quality";
 
 export interface ScrapedTrend {
   platform: "tiktok" | "instagram" | "twitter";
@@ -31,6 +32,8 @@ export interface ScrapedTrend {
   trending_rank?: number;
   region?: string;
   owner_handle?: string;
+  /** When the post went up (ISO), from the scraper or decoded from the id. */
+  published_at?: string;
 }
 
 // Shared parser logic lives in ./helpers. This file just knows clockworks'
@@ -113,6 +116,11 @@ export async function scrapeTikTokTopPosts(
         );
         const url = probe<string>(item, "webVideoUrl", "videoUrl", "url");
         const caption = probe<string>(item, "text", "caption", "description") ?? "";
+        const id = probe<string | number>(item, "id");
+        const published =
+          parseLooseDate(probe<string | number>(item, "createTimeISO", "createTime", "createdAt")) ??
+          (id != null ? tiktokIdDate(String(id)) : null) ??
+          postDateFromUrl(url);
 
         out.push({
           platform: "tiktok",
@@ -125,6 +133,7 @@ export async function scrapeTikTokTopPosts(
           likes,
           comments,
           owner_handle: owner,
+          published_at: published?.toISOString(),
         });
       }
     }

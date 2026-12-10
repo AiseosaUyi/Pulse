@@ -11,6 +11,9 @@ export interface Competitor {
   weaknesses: string[];
   threatLevel: "high" | "medium" | "low";
   addedAt: string;
+  /** False once deactivated (pulse_upsert_competitor never deletes). */
+  active?: boolean;
+  notes?: string | null;
 }
 
 export interface CompetitorPlatform {
@@ -19,6 +22,8 @@ export interface CompetitorPlatform {
   followers: number;
   engagementRate: string;
   lastChecked: string;
+  /** Computed on read: never checked, or checked more than 30 days ago. Hide the count when true. */
+  stale?: boolean;
 }
 
 // ─── Intel Cards ─────────────────────────────────────────────

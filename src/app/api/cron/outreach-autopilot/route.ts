@@ -16,9 +16,29 @@ export async function GET(req: Request) {
   const gate = verifyFromRequest(req);
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
+  // No workspace has its mailbox on: stop here. No IMAP, no AI, no
+  // cron_runs row every 30 minutes (it ran 595 times doing nothing). One
+  // "skipped" row a day still lands so System health shows the job alive.
+  const admin = createAdminClient();
+  const tenants = await listEnabledMailboxTenants(admin);
+  if (tenants.length === 0) {
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const { count } = await admin
+      .from("cron_runs")
+      .select("id", { count: "exact", head: true })
+      .eq("job_name", "outreach-autopilot")
+      .gte("started_at", dayStart.toISOString());
+    if ((count ?? 0) === 0) {
+      await withCronRun("outreach-autopilot", async () => ({
+        status: "skipped" as const,
+        metadata: { note: "No enabled mailbox" },
+      }));
+    }
+    return NextResponse.json({ status: "skipped", note: "No enabled mailbox" });
+  }
+
   const result = await withCronRun("outreach-autopilot", async () => {
-    const admin = createAdminClient();
-    const tenants = await listEnabledMailboxTenants(admin);
     const passes: TenantPassResult[] = [];
     // Stop claiming new sends well before the 300s function limit.
     const deadlineMs = Date.now() + 240_000;

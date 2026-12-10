@@ -13,6 +13,12 @@ import { isMetaAdLibraryConfigured } from "@/lib/integrations/meta-ad-library";
 import { isApprovalsConfigured } from "@/lib/approvals/token";
 import { isComposioConfigured } from "@/lib/composio/client";
 import { isDriveConfigured } from "@/lib/integrations/drive";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  PROVIDER_FIX_HINTS,
+  PROVIDER_LABELS,
+  listRecentProviderBlocks,
+} from "@/lib/providers/provider-blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +76,10 @@ export default async function SystemHealthPage() {
     );
   }
 
-  const jobs = await getCronHealth();
+  const [jobs, providerBlocks] = await Promise.all([
+    getCronHealth(),
+    listRecentProviderBlocks(createAdminClient(), 7),
+  ]);
   const issues = jobs.filter((j) => j.state !== "ok").length;
 
   const integrations: IntegrationCheck[] = [
@@ -150,6 +159,30 @@ export default async function SystemHealthPage() {
           ? "All scheduled jobs are healthy."
           : `${issues} job${issues === 1 ? "" : "s"} need attention.`}
       </div>
+
+      {providerBlocks.length > 0 && (
+        <div className="mb-4 bg-card border border-border rounded-2xl p-4">
+          <h2 className="text-sm font-semibold text-foreground mb-1">
+            Paid providers blocked (last 7 days)
+          </h2>
+          <p className="text-xs text-text-muted mb-3">
+            After the first billing or quota error of the day, Pulse skips that
+            provider until the next day instead of retrying every run.
+          </p>
+          <ul className="space-y-2">
+            {providerBlocks.map((b) => (
+              <li key={`${b.provider}-${b.day}`} className="text-sm">
+                <span className="font-medium text-foreground">
+                  {PROVIDER_LABELS[b.provider] ?? b.provider}
+                </span>{" "}
+                <span className="text-text-muted">· {b.day}</span>
+                <div className="text-xs text-text-muted break-words">{b.reason}</div>
+                <div className="text-xs text-text-muted">{PROVIDER_FIX_HINTS[b.provider]}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
         <table className="w-full text-sm">

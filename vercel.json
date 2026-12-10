@@ -96,7 +96,7 @@
     },
     {
       "path": "/api/cron/sync-ad-insights",
-      "schedule": "15 * * * *"
+      "schedule": "15 */6 * * *"
     },
     {
       "path": "/api/cron/sync-competitor-ads",

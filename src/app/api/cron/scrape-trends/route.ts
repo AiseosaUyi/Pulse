@@ -11,6 +11,13 @@ import {
 import { scrapeInstagramTopPosts } from "@/lib/scrape/instagram-hashtag";
 import type { BrandVoice } from "@/lib/ai/brand-voice";
 import type { TrendApplicability } from "@/lib/types/trends";
+import {
+  canonicalTrendUrl,
+  effectivePostDate,
+  filterTrends,
+  readTrendKeywords,
+} from "@/lib/trends/quality";
+import { isProviderBlockedToday, noteProviderError } from "@/lib/providers/provider-blocks";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -23,7 +30,7 @@ interface ScoutConfig {
 interface TenantRow {
   slug: string;
   name: string;
-  settings: { scout_config?: ScoutConfig } | null;
+  settings: ({ scout_config?: ScoutConfig } & Record<string, unknown>) | null;
 }
 
 export async function POST(req: Request) {
@@ -34,11 +41,23 @@ export async function POST(req: Request) {
 
   const result = await withCronRun("scrape-trends", async () => {
   const admin = createAdminClient();
+
+  // Apify answered with a billing/quota/blocked error earlier today: skip
+  // without calling it again (Needs You already shows the block).
+  const blocked = await isProviderBlockedToday(admin, "apify");
+  if (blocked) {
+    return { status: "skipped" as const, rowsProcessed: 0, metadata: { note: "Apify blocked today", reason: blocked } };
+  }
+
   const summary = {
     tenantsProcessed: 0,
     scraped: 0,
     inserted: 0,
     skipped: 0,
+    droppedStale: 0,
+    droppedDuplicate: 0,
+    droppedOffTopic: 0,
+    apifyBlocked: null as string | null,
     failed: 0,
     errors: [] as { tenant: string; scope: string; message: string }[],
     debug: {
@@ -111,6 +130,8 @@ export async function POST(req: Request) {
       error: job.error,
     });
     if (job.error) {
+      const reason = await noteProviderError(admin, "apify", job.error);
+      if (reason) summary.apifyBlocked = reason;
       summary.failed += 1;
       summary.errors.push({
         tenant: job.tenant.slug,
@@ -125,6 +146,58 @@ export async function POST(req: Request) {
     summary.scraped += job.trends.length;
   }
   (summary.debug as Record<string, unknown>).jobs = jobSummaries;
+
+  // Phase 1b: quality gate before any AI spend. Drop posts older than 14
+  // days, posts already stored for the tenant (canonical URL), and, when
+  // the tenant set settings.trends.mustMatchAny, posts that mention none of
+  // those words.
+  const now = new Date();
+  const seenByTenant = new Map<string, Set<string>>();
+  for (const job of scrapeResults) {
+    if (job.trends.length === 0) continue;
+    let seen = seenByTenant.get(job.tenant.slug);
+    if (!seen) {
+      seen = new Set<string>();
+      const since = new Date(now.getTime() - 90 * 86_400_000).toISOString();
+      const { data: existing } = await admin
+        .from("trend_scouts")
+        .select("external_url, canonical_url")
+        .eq("tenant_slug", job.tenant.slug)
+        .gte("captured_at", since)
+        .limit(2000);
+      for (const r of existing ?? []) {
+        const key = (r.canonical_url as string | null) ?? canonicalTrendUrl(r.external_url as string | null);
+        if (key) seen.add(key);
+      }
+      seenByTenant.set(job.tenant.slug, seen);
+    }
+    const keywords = readTrendKeywords(job.tenant.settings);
+    const { kept, rejected } = filterTrends(
+      job.trends.map((t) => ({
+        trend: t,
+        url: t.external_url,
+        title: t.title,
+        summary: t.summary,
+        hashtag: t.hashtag,
+        publishedAt: t.published_at ?? null,
+        capturedAt: now,
+      })),
+      { now, keywords, seenCanonical: seen }
+    );
+    for (const r of rejected) {
+      if (r.reason === "stale") summary.droppedStale += 1;
+      else if (r.reason === "duplicate") summary.droppedDuplicate += 1;
+      else summary.droppedOffTopic += 1;
+    }
+    for (const k of kept) {
+      const key = canonicalTrendUrl(k.url);
+      if (key) seen.add(key);
+    }
+    job.trends = kept.map((k) => ({
+      ...k.trend,
+      published_at: k.trend.published_at ?? effectivePostDate(k)?.toISOString(),
+    }));
+  }
 
   // Phase 2: per job, analyze + persist. AI calls in parallel within a job.
   for (const job of scrapeResults) {
@@ -154,9 +227,8 @@ export async function POST(req: Request) {
         )
       );
 
-      // Persist sequentially (DB is fast). No URL-based dedup — we want
-      // each day's top-N to resurface even if the same post appeared
-      // yesterday. Manual dismiss handles cleanup per design.
+      // Persist sequentially (DB is fast). Already deduped by canonical URL
+      // against everything stored for the tenant in the last 90 days.
       for (let i = 0; i < job.trends.length; i++) {
         const trend = job.trends[i];
         const analysis = analyses[i];
@@ -176,6 +248,8 @@ export async function POST(req: Request) {
               source: trend.source,
               hashtag: trend.hashtag ?? null,
               external_url: trend.external_url ?? null,
+              canonical_url: canonicalTrendUrl(trend.external_url),
+              published_at: trend.published_at ?? null,
               title: trend.title,
               summary: trend.summary,
               metrics: {

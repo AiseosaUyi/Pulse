@@ -1,6 +1,7 @@
 import type { Competitor, IntelCard, MorningBriefItem, WeeklyDigest } from "@/lib/types/intelligence";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isFollowerDataStale } from "@/lib/intel/competitor-watch";
 
 export async function getCompetitors(
   tenantSlug: string
@@ -16,11 +17,16 @@ function competitorRowTo(row: Record<string, unknown>): Competitor {
     name: row.name as string,
     website: (row.website as string) ?? "",
     type: row.type as Competitor["type"],
-    platforms: (row.platforms as Competitor["platforms"]) ?? [],
+    platforms: ((row.platforms as Competitor["platforms"]) ?? []).map((p) => ({
+      ...p,
+      stale: isFollowerDataStale(p.lastChecked),
+    })),
     strengths: (row.strengths as string[]) ?? [],
     weaknesses: (row.weaknesses as string[]) ?? [],
     threatLevel: row.threat_level as Competitor["threatLevel"],
     addedAt: row.created_at as string,
+    active: row.active !== false,
+    notes: (row.notes as string | null | undefined) ?? null,
   };
 }
 

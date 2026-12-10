@@ -13,6 +13,7 @@ import { isSerperConfigured, scrapeViaSerper } from "@/lib/scrape/serper-serp";
 import { runCompetitorWatch } from "@/lib/intel/competitor-watch";
 import { readCompetitorWatchConfig } from "@/lib/tenant-config/research-config";
 import { estimatedQueryCost } from "@/lib/outbound/finder-targets";
+import { isProviderBlockedToday, noteProviderError } from "@/lib/providers/provider-blocks";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -25,10 +26,24 @@ export async function POST(req: Request) {
     if (process.env.COMPETITOR_WATCH_DISABLED === "true") return { status: "skipped" as const, metadata: { note: "COMPETITOR_WATCH_DISABLED" } };
     if (!isSerperConfigured()) return { status: "skipped" as const, metadata: { note: "SERPER_API_KEY not set" } };
     const admin = createAdminClient();
+    const blocked = await isProviderBlockedToday(admin, "serper");
+    if (blocked) return { status: "skipped" as const, metadata: { note: "Serper blocked today", reason: blocked } };
     const { data: tenants, error } = await admin.from("tenants").select("slug, settings");
     if (error) throw new Error(error.message);
     const cost = estimatedQueryCost().usd;
-    const search = (q: string, region: string) => scrapeViaSerper({ query: q, region, limit: 10 });
+    // After the first billing/quota error, stop calling Serper for the rest
+    // of the run (and the day: the block is recorded).
+    let serperBlocked: string | null = null;
+    const search = async (q: string, region: string) => {
+      if (serperBlocked) throw new Error(`Serper blocked today: ${serperBlocked}`);
+      try {
+        return await scrapeViaSerper({ query: q, region, limit: 10 });
+      } catch (err) {
+        const reason = await noteProviderError(admin, "serper", (err as Error).message);
+        if (reason) serperBlocked = reason;
+        throw err;
+      }
+    };
 
     const perTenant: Record<string, unknown> = {};
     let queries = 0;
@@ -53,7 +68,7 @@ export async function POST(req: Request) {
     return {
       status: failed ? ("partial" as const) : ("ok" as const),
       rowsProcessed: rows,
-      metadata: { queries, estCostUsd: Math.round(estCostUsd * 10_000) / 10_000, perTenant },
+      metadata: { queries, estCostUsd: Math.round(estCostUsd * 10_000) / 10_000, perTenant, serperBlocked },
     };
   });
   return NextResponse.json(result);
