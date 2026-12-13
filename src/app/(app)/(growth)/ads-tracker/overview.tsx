@@ -308,7 +308,7 @@ export function Moves({
 // ─── KPI tiles ───────────────────────────────────────────────────────
 
 function DeltaBadge({ value, goodWhen }: { value: number | null; goodWhen: "up" | "down" | "none" }) {
-  if (value == null || Math.abs(value) < 0.5) return <span className="text-[11px] text-text-muted">vs last period: no change</span>;
+  if (value == null || Math.abs(value) < 0.5) return <span className="text-[11px] text-text-muted">No change</span>;
   const up = value > 0;
   const good = goodWhen === "none" ? null : (goodWhen === "up") === up;
   const cls = good == null ? "text-text-secondary" : good ? "text-status-green" : "text-status-red";
@@ -353,7 +353,7 @@ function Tile({
           </span>
         </span>
       </div>
-      <p className={`text-xl font-bold mt-1 tabular-nums ${muted ? "text-text-muted" : "text-foreground"}`}>{value}</p>
+      <p className={`font-bold mt-1 tabular-nums whitespace-nowrap ${muted ? "text-lg text-text-muted" : "text-xl text-foreground"}`}>{value}</p>
       <div className="mt-1 min-h-4">{sub ?? <DeltaBadge value={delta} goodWhen={goodWhen} />}</div>
     </div>
   );

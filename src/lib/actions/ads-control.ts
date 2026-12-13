@@ -635,16 +635,18 @@ export async function getAdsSummaryAction(input: { period: string; accountId: st
   if (tenant.role === "support") return { success: false, error: "Not available for this role" };
 
   const admin = createAdminClient();
-  const day = new Date().toISOString().slice(0, 10);
-  const cacheKey = `${input.period}|${input.accountId ?? "all"}|${day}`;
   const { data: t } = await admin.from("tenants").select("settings").eq("slug", tenant.slug).single();
   const settings = (t?.settings ?? {}) as Record<string, unknown>;
   const ads = (settings.ads ?? {}) as Record<string, unknown>;
   const cache = (ads.coachCache ?? {}) as { key?: string; summary?: AdsSummary };
-  if (!input.refresh && cache.key === cacheKey && cache.summary) return { success: true, summary: cache.summary };
 
   try {
+    // Key the cache on the exact dates (in the ad account's timezone) and the
+    // numbers the summary quotes, so it is rewritten as soon as a new day
+    // starts or a sync brings new spend or results, and never quotes stale figures.
     const d = await getAdsDashboard(tenant.slug, { period: input.period, accountId: input.accountId });
+    const cacheKey = [d.period.from, d.period.to, input.accountId ?? "all", Math.round(d.kpis.spend), d.kpis.results, d.hasPixel ? 1 : 0].join("|");
+    if (!input.refresh && cache.key === cacheKey && cache.summary) return { success: true, summary: cache.summary };
     const label = resultLabelFor(d.mainResultKind, d.playbook);
     const facts = [
       `Spend ${money(d.kpis.spend, d.currency)}${d.deltas.spend != null ? ` (${d.deltas.spend > 0 ? "up" : "down"} ${pct(Math.abs(d.deltas.spend), 0)} on the previous period)` : ""}`,
