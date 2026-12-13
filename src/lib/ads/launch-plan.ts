@@ -3,6 +3,8 @@
 // (src/lib/ads/launch-runner.ts) does the platform calls.
 
 import { z } from "zod";
+import { cleanAmount, utcOffsetFor } from "@/lib/ads/market";
+import type { NormalizedAd, NormalizedAdSet, NormalizedCampaign } from "@/lib/types/ads-platform";
 
 export const LAUNCH_GOALS = ["traffic", "messages", "sales", "awareness"] as const;
 export type LaunchGoal = (typeof LAUNCH_GOALS)[number];
@@ -34,8 +36,10 @@ export function normalizeCta(cta: string): CtaOption {
   return (CTA_OPTIONS as readonly string[]).includes(cta) ? (cta as CtaOption) : "SHOP_NOW";
 }
 
-/** Meta refused ₦1,000 a day on Sippy Life (subcode 3858558) and took ₦3,000. */
-export const MIN_DAILY_BUDGET = 3000;
+// No fixed minimum daily budget: Meta sets one per ad account and currency.
+// The readiness check reads it (`min_daily_budget`) and the wizard and the
+// budget editor use it; when it is unknown, Meta's own refusal (subcode
+// 3858558) is mapped to plain words by launch-errors.ts.
 
 // Meta shows roughly this much before "See more" / truncation.
 export const PRIMARY_TEXT_VISIBLE = 125;
@@ -58,7 +62,7 @@ export const launchInputSchema = z
     cities: z.array(z.string().trim().min(1)).max(10),
     ageMin: z.number().int().min(18).max(65),
     ageMax: z.number().int().min(18).max(65),
-    dailyBudget: z.number().min(MIN_DAILY_BUDGET, `Meta needs at least ₦${MIN_DAILY_BUDGET.toLocaleString()} a day`).max(50_000_000),
+    dailyBudget: z.number().positive("Enter a daily budget").max(50_000_000_000),
     endDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -83,7 +87,17 @@ export interface LaunchPlan {
   adName: string;
 }
 
-export function buildLaunchPlan(input: LaunchInput, ctx: { pixelId: string | null; currencyMinorFactor?: number }): LaunchPlan {
+export function buildLaunchPlan(
+  input: LaunchInput,
+  ctx: {
+    pixelId: string | null;
+    currencyMinorFactor?: number;
+    /** promoted_object.custom_event_type for Sales ads: WIN_META_EVENT[playbook.win.kind].customEventType. */
+    customEventType?: string;
+    /** The ad account's IANA timezone, for the end date. */
+    timeZone?: string | null;
+  }
+): LaunchPlan {
   if (input.goal === "sales" && !ctx.pixelId) throw new Error("Sales ads need the Meta pixel. Set up tracking first or pick Site visits.");
   const factor = ctx.currencyMinorFactor ?? 100;
   const stamp = input.name;
@@ -102,12 +116,12 @@ export function buildLaunchPlan(input: LaunchInput, ctx: { pixelId: string | nul
       // Meta allows Advantage+ audience only with the top age at 65.
       targeting_automation: { advantage_audience: input.ageMax === 65 ? 1 : 0 },
       // Facebook and Instagram only. Audience Network brings cheap accidental
-      // taps that never load the page (seen on Sippy: 20% CTR, 24% page loads).
+      // taps that never load the page (seen in production: 20% CTR, 24% page loads).
       publisher_platforms: ["facebook", "instagram"],
     },
   };
-  if (input.goal === "sales") adSet.promotedObject = { pixel_id: ctx.pixelId, custom_event_type: "PURCHASE" };
-  if (input.endDate) adSet.endTime = `${input.endDate}T23:59:00+0100`;
+  if (input.goal === "sales") adSet.promotedObject = { pixel_id: ctx.pixelId, custom_event_type: ctx.customEventType ?? "PURCHASE" };
+  if (input.endDate) adSet.endTime = `${input.endDate}T23:59:00${utcOffsetFor(input.endDate, ctx.timeZone)}`;
 
   return {
     campaign: { name: stamp, objective, dailyBudgetMinor: Math.round(input.dailyBudget * factor) },
@@ -121,7 +135,7 @@ export function buildLaunchPlan(input: LaunchInput, ctx: { pixelId: string | nul
  * Composio's targeting places: one `location_type` and a list of ids. Empty
  * list = the whole country. Cities get a 16 mile (about 25 km) radius.
  */
-export function geoTargeting(places: Array<{ key: string; type: string }>, countryCode = "NG"): Record<string, unknown> {
+export function geoTargeting(places: Array<{ key: string; type: string }>, countryCode: string): Record<string, unknown> {
   if (places.length === 0) return { location_type: "countries", locations: [countryCode] };
   const types = new Set(places.map((p) => (p.type === "region" ? "regions" : "cities")));
   if (types.size > 1) throw new Error("Meta takes either cities or states in one ad, not both. Use only cities, or only states.");
@@ -133,9 +147,67 @@ export function geoTargeting(places: Array<{ key: string; type: string }>, count
   };
 }
 
-/** A sensible starting daily budget: enough for about 2 results a day at the target, at least the Meta minimum. */
-export function suggestedDailyBudget(targetCost: number | null): number {
-  if (!targetCost) return 3000;
-  const v = Math.max(MIN_DAILY_BUDGET, targetCost * 2);
-  return Math.round(v / 500) * 500;
+/**
+ * A sensible starting daily budget: enough for about 2 results a day at the
+ * target, else a thirtieth of the monthly budget, never below Meta's minimum
+ * for the account when known. Null when there is nothing to go on.
+ */
+export function suggestedDailyBudget(targetCost: number | null, minDaily: number | null = null, monthlyBudget: number | null = null): number | null {
+  const base = targetCost ? targetCost * 2 : monthlyBudget ? monthlyBudget / 30 : minDaily ? minDaily * 2 : null;
+  if (!base) return null;
+  const v = cleanAmount(base);
+  return minDaily && v < minDaily ? Math.ceil(minDaily) : v;
+}
+
+/** Plain-words problem with a daily budget, or null when it is fine. Unknown minimum never blocks. */
+export function dailyBudgetProblem(amount: number, minDaily: number | null, fmt: (n: number) => string): string | null {
+  if (!Number.isFinite(amount) || amount <= 0) return "Enter a daily budget above zero.";
+  if (minDaily && amount < minDaily) return `Meta needs at least ${fmt(minDaily)} a day on this ad account.`;
+  return null;
+}
+
+/**
+ * The rows a launch just created, in the sync's shapes, so the campaign shows
+ * in Pulse right away instead of after the nightly structure sync. The sync
+ * overwrites them with Meta's own values later.
+ */
+export function launchedStructure(
+  input: Pick<LaunchInput, "name" | "dailyBudget">,
+  plan: LaunchPlan,
+  steps: { campaignId: string; adSetId?: string; adId?: string },
+  targeting: Record<string, unknown>
+): { campaign: NormalizedCampaign; adSet: NormalizedAdSet | null; ad: NormalizedAd | null } {
+  const campaign: NormalizedCampaign = {
+    externalId: steps.campaignId,
+    name: plan.campaign.name,
+    objective: plan.campaign.objective,
+    status: "paused",
+    effectiveStatus: "PAUSED",
+    budgetMode: "daily",
+    budgetAmount: input.dailyBudget,
+    bidStrategy: "LOWEST_COST_WITHOUT_CAP",
+    startTime: null,
+    endTime: plan.adSet.endTime ?? null,
+    raw: { source: "pulse_launch" },
+  };
+  const adSet: NormalizedAdSet | null = steps.adSetId
+    ? {
+        externalId: steps.adSetId,
+        campaignExternalId: steps.campaignId,
+        name: plan.adSet.name,
+        status: "paused",
+        effectiveStatus: "PAUSED",
+        budgetMode: null,
+        budgetAmount: null,
+        optimizationGoal: plan.adSet.optimizationGoal,
+        billingEvent: "IMPRESSIONS",
+        targeting,
+        raw: { source: "pulse_launch", ...(plan.adSet.promotedObject ? { promoted_object: plan.adSet.promotedObject } : {}) },
+      }
+    : null;
+  const ad: NormalizedAd | null =
+    steps.adSetId && steps.adId
+      ? { externalId: steps.adId, adSetExternalId: steps.adSetId, name: plan.adName, status: "paused", effectiveStatus: "PAUSED", creativeExternalId: null, raw: { source: "pulse_launch" } }
+      : null;
+  return { campaign, adSet, ad };
 }

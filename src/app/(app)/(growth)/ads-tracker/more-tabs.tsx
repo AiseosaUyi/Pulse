@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/Toaster";
 import { listAdPagesAction, saveAdsProfile } from "@/lib/actions/ads-control";
 import { createBudgetRuleAction, savePixelConfigAction } from "@/lib/actions/ads-platform";
-import { RESULT_LABEL, count, money, pct } from "@/lib/ads/metrics";
+import { count, money, pct } from "@/lib/ads/metrics";
 import type { AdsProfile, BusinessNumbers } from "@/lib/ads/profile";
 import type { CampaignRow, ChangeLogRow } from "@/lib/services/ads-dashboard";
 import type { AdAccountRecord, AdBudgetRuleRecord } from "@/lib/types/ads-platform";
 import { useAdsUi, type AdsTab } from "./ads-ui";
 import { UtmMappingButton } from "./utm-mapping-button";
+import { PlaybookEditor } from "./playbook-editor";
 
 const TABS: Array<{ id: AdsTab; label: string }> = [
   { id: "creatives", label: "Ads that work" },
@@ -29,6 +30,8 @@ export function MoreTabs({
   rules,
   accounts,
   profile,
+  playbookConfigured,
+  market,
   business,
   hasOrders,
   changes,
@@ -42,6 +45,8 @@ export function MoreTabs({
   rules: AdBudgetRuleRecord[];
   accounts: AdAccountRecord[];
   profile: AdsProfile;
+  playbookConfigured: boolean;
+  market: { country: string; currency: string; timezone: string };
   business: BusinessNumbers;
   hasOrders: boolean;
   changes: ChangeLogRow[];
@@ -80,6 +85,8 @@ export function MoreTabs({
           <SetupTab
             accounts={accounts}
             profile={profile}
+            playbookConfigured={playbookConfigured}
+            market={market}
             business={business}
             currency={currency}
             campaigns={campaigns}
@@ -95,7 +102,7 @@ export function MoreTabs({
 // ─── Creatives ───────────────────────────────────────────────────────
 
 function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency: string }) {
-  const { openWizard, openCritic } = useAdsUi();
+  const { openWizard, openCritic, labelFor } = useAdsUi();
   const ads = campaigns
     .flatMap((c) => c.adSets.flatMap((s) => s.ads.map((a) => ({ ...a, campaign: c.name, kind: c.resultKind }))))
     .filter((a) => a.cur.spend > 0)
@@ -134,7 +141,7 @@ function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency
               <p className="text-sm font-medium text-foreground line-clamp-1">{a.headline || a.name}</p>
               {a.body && <p className="text-xs text-text-secondary line-clamp-2 mt-0.5">{a.body}</p>}
               <p className="mt-2 text-[11px] text-text-muted">
-                {money(a.cur.spend, currency)} · {count(a.cur.results)} {RESULT_LABEL[a.kind].many}
+                {money(a.cur.spend, currency)} · {count(a.cur.results)} {labelFor(a.kind).many}
                 {a.cur.costPerResult != null && ` · ${money(a.cur.costPerResult, currency)} each`} · CTR {a.cur.linkCtr != null ? pct(a.cur.linkCtr, 2) : "-"}
               </p>
               <div className="mt-auto flex items-center gap-4 pt-2">
@@ -266,6 +273,8 @@ function useFocusRef(ids: string[]) {
 function SetupTab({
   accounts,
   profile,
+  playbookConfigured,
+  market,
   business,
   currency,
   campaigns,
@@ -274,6 +283,8 @@ function SetupTab({
 }: {
   accounts: AdAccountRecord[];
   profile: AdsProfile;
+  playbookConfigured: boolean;
+  market: { country: string; currency: string; timezone: string };
   business: BusinessNumbers;
   currency: string;
   campaigns: CampaignRow[];
@@ -281,7 +292,7 @@ function SetupTab({
   changes: ChangeLogRow[];
 }) {
   const router = useRouter();
-  const { canEdit } = useAdsUi();
+  const { canEdit, playbook } = useAdsUi();
   const [pending, start] = useTransition();
   const [form, setForm] = useState({
     targetCost: profile.targetCost?.toString() ?? "",
@@ -297,6 +308,7 @@ function SetupTab({
   const numbersRef = useFocusRef(["target", "orders"]);
   const trackingRef = useFocusRef(["tracking"]);
   const pageRef = useFocusRef(["page"]);
+  const playbookRef = useFocusRef(["playbook"]);
 
   const num = (v: string) => (v.trim() ? Number(v.replace(/[^\d.]/g, "")) : null);
   const save = () =>
@@ -323,12 +335,17 @@ function SetupTab({
 
   return (
     <div className="space-y-8">
+      {/* What the ads are for */}
+      <div ref={playbookRef} className={`rounded-xl ${ring(focus === "playbook")}`}>
+        <PlaybookEditor configured={playbookConfigured} market={market} />
+      </div>
+
       {/* Business numbers */}
       <div ref={numbersRef} className={`rounded-xl ${ring(focus === "target" || focus === "orders")}`}>
         <h3 className="text-sm font-semibold text-foreground">Your business numbers</h3>
         <p className="text-xs text-text-muted mt-0.5">Pulse uses these to say what is working. Only owners and admins can change them.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Target cost per sale or lead" hint="The most you are happy to pay to win one customer action.">
+          <Field label={`Target cost per ${playbook.win.singular}`} hint={`The most you are happy to pay to win one ${playbook.win.singular}.`}>
             <input inputMode="numeric" value={form.targetCost} onChange={(e) => setForm({ ...form, targetCost: e.target.value })} placeholder="e.g. 1500" className={input} disabled={!canEdit} />
           </Field>
           <Field label="Monthly ad budget" hint="For pacing. Pulse warns before you overspend.">
@@ -351,7 +368,7 @@ function SetupTab({
             <input inputMode="numeric" value={form.marginPct} onChange={(e) => setForm({ ...form, marginPct: e.target.value })} placeholder="e.g. 30" className={input} disabled={!canEdit} />
           </Field>
           <Field label="Where your customers are" hint="Comma separated. Used as the default audience for new ads.">
-            <input value={form.cities} onChange={(e) => setForm({ ...form, cities: e.target.value })} placeholder="Lagos, Abuja" className={input} disabled={!canEdit} />
+            <input value={form.cities} onChange={(e) => setForm({ ...form, cities: e.target.value })} placeholder={playbook.examples.places || "Cities or states"} className={input} disabled={!canEdit} />
           </Field>
           <Field label="Age range">
             <div className="flex items-center gap-2">
@@ -366,7 +383,7 @@ function SetupTab({
         </div>
         {(business.breakEvenCost || business.breakEvenRoas) && (
           <p className="mt-3 rounded-lg bg-sidebar/50 px-3 py-2 text-xs text-text-secondary">
-            {business.breakEvenCost ? <>You break even paying up to <b className="text-foreground">{money(business.breakEvenCost, currency)}</b> per sale. </> : null}
+            {business.breakEvenCost ? <>You break even paying up to <b className="text-foreground">{money(business.breakEvenCost, currency)}</b> per {playbook.win.singular}. </> : null}
             {business.breakEvenRoas ? <>You need <b className="text-foreground">{business.breakEvenRoas}x</b> return on ad spend to break even.</> : null}
             {!profile.targetCost && business.breakEvenCost ? " Pulse uses the break-even cost as your target until you set one." : ""}
           </p>
@@ -385,9 +402,9 @@ function SetupTab({
 
       {/* Tracking */}
       <div ref={trackingRef} className={`rounded-xl ${ring(focus === "tracking")}`}>
-        <h3 className="text-sm font-semibold text-foreground">Sales tracking (Meta pixel)</h3>
+        <h3 className="text-sm font-semibold text-foreground">Tracking {playbook.win.plural} (Meta pixel)</h3>
         <p className="text-xs text-text-muted mt-0.5">
-          Without it Meta optimises for clicks, not buyers, and sales never show here. Steps: open Meta Events Manager, copy your pixel (dataset) id, paste it below, then add the pixel to your website.
+          Without it Meta optimises for clicks, not people who become {playbook.win.plural}, and they never show here. Steps: open Meta Events Manager, copy your pixel (dataset) id, paste it below, then add the pixel to your website.
         </p>
         <ul className="mt-3 space-y-2">
           {metaAccounts.map((a) => (

@@ -9,11 +9,19 @@
 
 import { DEFAULT_AD_TIMEZONE, isMonthKey, monthEndDate } from "@/lib/ads/monthly-spend";
 import { addDays, daySpan, todayKey } from "@/lib/ads/daily-insights";
+import { costPerWinLabel, type Playbook, type WinKind } from "@/lib/ads/playbook";
 
-export type ResultKind = "purchase" | "lead" | "conversation" | "landing_page_view" | "link_click" | "engagement" | "reach";
+export type ResultKind = "purchase" | "signup" | "lead" | "conversation" | "landing_page_view" | "link_click" | "engagement" | "reach";
 
-export const RESULT_LABEL: Record<ResultKind, { one: string; many: string; cost: string }> = {
+export interface ResultLabel {
+  one: string;
+  many: string;
+  cost: string;
+}
+
+export const RESULT_LABEL: Record<ResultKind, ResultLabel> = {
   purchase: { one: "purchase", many: "purchases", cost: "Cost per purchase" },
+  signup: { one: "signup", many: "signups", cost: "Cost per signup" },
   lead: { one: "lead", many: "leads", cost: "Cost per lead" },
   conversation: { one: "chat", many: "chats", cost: "Cost per chat" },
   landing_page_view: { one: "site visit", many: "site visits", cost: "Cost per site visit" },
@@ -24,6 +32,7 @@ export const RESULT_LABEL: Record<ResultKind, { one: string; many: string; cost:
 
 const ACTIONS_BY_KIND: Record<Exclude<ResultKind, "reach">, string[]> = {
   purchase: ["offsite_conversion.fb_pixel_purchase", "purchase", "omni_purchase", "onsite_web_purchase"],
+  signup: ["offsite_conversion.fb_pixel_complete_registration", "complete_registration", "omni_complete_registration"],
   lead: ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead", "leadgen_grouped"],
   conversation: ["onsite_conversion.messaging_conversation_started_7d", "onsite_conversion.total_messaging_connection"],
   landing_page_view: ["landing_page_view", "omni_landing_page_view"],
@@ -31,17 +40,31 @@ const ACTIONS_BY_KIND: Record<Exclude<ResultKind, "reach">, string[]> = {
   engagement: ["post_engagement", "page_engagement"],
 };
 
-/** Which result a campaign is judged on, from its objective (and ad set goal when known). */
-export function resultKindFor(objective: string | null | undefined, optimizationGoal?: string | null): ResultKind {
+/** The result a "Sales" campaign optimises for, given what a win is for this tenant. */
+export function winResultKind(win: WinKind | null | undefined): ResultKind {
+  if (win === "signup") return "signup";
+  if (win === "lead") return "lead";
+  if (win === "chat") return "conversation";
+  return "purchase";
+}
+
+/**
+ * Which result a campaign is judged on, from its objective (and ad set goal
+ * when known). Conversion campaigns count the tenant's win (`win`), so a
+ * signup business is judged on signups, not purchases.
+ */
+export function resultKindFor(objective: string | null | undefined, optimizationGoal?: string | null, win?: WinKind | null): ResultKind {
   const goal = (optimizationGoal ?? "").toUpperCase();
   if (goal === "CONVERSATIONS") return "conversation";
   if (goal === "LEAD_GENERATION" || goal === "QUALITY_LEAD") return "lead";
   if (goal === "LANDING_PAGE_VIEWS") return "landing_page_view";
-  if (goal === "OFFSITE_CONVERSIONS" || goal === "VALUE") return "purchase";
+  if (goal === "OFFSITE_CONVERSIONS") return winResultKind(win);
+  if (goal === "VALUE") return "purchase";
   if (goal === "REACH" || goal === "IMPRESSIONS") return "reach";
 
   const o = (objective ?? "").toUpperCase();
-  if (o.includes("SALES") || o === "CONVERSIONS" || o === "PRODUCT_CATALOG_SALES") return "purchase";
+  if (o.includes("SALES") || o === "CONVERSIONS") return winResultKind(win);
+  if (o === "PRODUCT_CATALOG_SALES") return "purchase";
   if (o.includes("LEADS") || o === "LEAD_GENERATION") return "lead";
   if (o === "MESSAGES") return "conversation";
   if (o.includes("TRAFFIC") || o === "LINK_CLICKS") return "landing_page_view";
@@ -227,12 +250,42 @@ export function periodRange(period: string | null | undefined, now: Date, timeZo
 
 // ─── Formatting shared by the page and the insight copy ─────────────
 
-const intFmt = new Intl.NumberFormat("en-NG");
+const intFmt = new Intl.NumberFormat("en");
 
+const moneyFmts = new Map<string, Intl.NumberFormat | null>();
+
+function moneyFmt(currency: string, whole: boolean): Intl.NumberFormat | null {
+  const key = `${currency}|${whole}`;
+  if (!moneyFmts.has(key)) {
+    try {
+      moneyFmts.set(
+        key,
+        new Intl.NumberFormat("en", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 0, maximumFractionDigits: whole ? 0 : 2 })
+      );
+    } catch {
+      moneyFmts.set(key, null);
+    }
+  }
+  return moneyFmts.get(key) ?? null;
+}
+
+/** Any ISO currency: "₦3,000", "$12.5", "KES 3,000". Whole units from 100 up. */
 export function money(n: number, currency: string): string {
-  const v = Math.abs(n) >= 100 ? Math.round(n) : round(n);
-  const s = intFmt.format(v);
-  return currency === "NGN" ? `₦${s}` : `${currency} ${s}`;
+  const whole = Math.abs(n) >= 100;
+  const v = whole ? Math.round(n) : round(n);
+  const f = currency ? moneyFmt(currency.toUpperCase(), whole) : null;
+  return f ? f.format(v).replace(/\u00a0/g, " ") : `${currency} ${intFmt.format(v)}`.trim();
+}
+
+/**
+ * Wording for a result kind. The kind a tenant's "Sales" ads aim at uses the
+ * playbook's own words ("ticket", "Cost per order"...).
+ */
+export function resultLabelFor(kind: ResultKind, playbook: Pick<Playbook, "win"> | null | undefined): ResultLabel {
+  if (playbook && kind === winResultKind(playbook.win.kind)) {
+    return { one: playbook.win.singular, many: playbook.win.plural, cost: costPerWinLabel(playbook as Playbook) };
+  }
+  return RESULT_LABEL[kind];
 }
 
 export function count(n: number): string {

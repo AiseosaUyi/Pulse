@@ -2,6 +2,7 @@ import { requireApiContext } from "@/lib/api/context";
 import { corsHeaders, corsPreflight } from "@/lib/api/cors";
 import { apiOk } from "@/lib/api/respond";
 import { getCampaignSummaryApi } from "@/lib/services/campaigns";
+import { getPlaybookForApi } from "@/lib/services/ads-playbook";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,6 @@ export async function GET(req: Request) {
   const { tenantSlug, admin } = ctx.context;
   const headers = corsHeaders(METHODS);
 
-  const summary = await getCampaignSummaryApi(admin, tenantSlug);
-  return apiOk(summary, headers);
+  const [summary, playbook] = await Promise.all([getCampaignSummaryApi(admin, tenantSlug), getPlaybookForApi(tenantSlug)]);
+  return apiOk({ ...summary, playbook }, headers);
 }

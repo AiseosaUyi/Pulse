@@ -84,7 +84,7 @@ export const API_V1_MANIFEST: ManifestEntry[] = [
   // Analytics
   { method: "GET", path: "/api/v1/analytics/overview", scope: "analytics:read", description: "Dashboard KPIs: reach/engagement this week vs last, prospect pipeline counts, active campaign spend, connected platforms." },
   { method: "GET", path: "/api/v1/analytics/posts", scope: "analytics:read", description: "Per-post engagement metrics (filter platform/since) — reads own_post_metrics, the same table publish:write's metrics endpoint writes to." },
-  { method: "GET", path: "/api/v1/analytics/ads/overview", scope: "analytics:read", description: "Aggregate ad-campaign totals: spend, revenue, ROAS, impressions/clicks/conversions, active vs total count." },
+  { method: "GET", path: "/api/v1/analytics/ads/overview", scope: "analytics:read", description: "Aggregate ad-campaign totals: spend, revenue, ROAS, impressions/clicks/conversions, active vs total count. Also the tenant's ads playbook (read-only): country, currency, what one win is, goals, win source, guardrails." },
   { method: "GET", path: "/api/v1/analytics/ads", scope: "analytics:read", description: "Per-campaign detail (filter status) behind the ads/overview totals — platform, status, spend, revenue, ROAS, dates." },
   { method: "GET", path: "/api/v1/ads/accounts", scope: "analytics:read", description: "Real connected Meta/TikTok ad accounts for this tenant, with sync status." },
   { method: "GET", path: "/api/v1/ads/roas", scope: "analytics:read", description: "Blended ROAS: ad spend joined against Pulse's own order data (not the platform's self-reported ROAS), plus per-campaign breakdown with match confidence." },

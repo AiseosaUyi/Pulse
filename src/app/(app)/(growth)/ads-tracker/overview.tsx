@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getAdsSummaryAction } from "@/lib/actions/ads-control";
 import type { AdsSummary } from "@/lib/ai/ads-coach";
 import type { Insight } from "@/lib/ads/insights";
-import { RESULT_LABEL, count, money, pct, type Deltas, type Metrics, type ResultKind } from "@/lib/ads/metrics";
+import { count, money, pct, winResultKind, type Deltas, type Metrics, type ResultKind } from "@/lib/ads/metrics";
 import type { SetupItem } from "@/lib/services/ads-dashboard";
 import { useAdControls, useAdsUi } from "./ads-ui";
 
@@ -105,7 +105,13 @@ export function SetupStrip({ items }: { items: SetupItem[] }) {
             <Link href={s.href}>{s.title}</Link>
           </Button>
         ) : (
-          <Button key={s.id} size="xs" variant="outline" title={s.why} onClick={() => (s.id === "guardrail" ? openTab("guardrails") : openTab("setup", s.id))}>
+          <Button
+            key={s.id}
+            size="xs"
+            variant={s.id === "playbook" ? "default" : "outline"}
+            title={s.why}
+            onClick={() => (s.id === "guardrail" ? openTab("guardrails") : openTab("setup", s.id))}
+          >
             {s.title}
           </Button>
         )
@@ -360,9 +366,9 @@ export function KpiTiles({
   targetCost: number | null;
   hasPixel: boolean;
 }) {
-  const { openTab } = useAdsUi();
-  const label = RESULT_LABEL[resultKind];
-  const salesBlind = resultKind === "purchase" && !hasPixel && kpis.results === 0;
+  const { openTab, labelFor, playbook } = useAdsUi();
+  const label = labelFor(resultKind);
+  const salesBlind = resultKind === winResultKind(playbook.win.kind) && resultKind !== "conversation" && !hasPixel && kpis.results === 0;
   return (
     <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
       <Tile label="Spend" value={money(kpis.spend, currency)} delta={deltas.spend} goodWhen="none" help="What Meta charged for this period, in your account currency." />
@@ -372,7 +378,7 @@ export function KpiTiles({
         muted={salesBlind}
         delta={deltas.results}
         goodWhen="up"
-        help={`What your ads are set to get. ${mixed ? `Counted for campaigns aiming at ${label.many}. ` : ""}Sales only show once the Meta pixel is connected.`}
+        help={`What your ads are set to get. ${mixed ? `Counted for campaigns aiming at ${label.many}. ` : ""}${playbook.win.plural.charAt(0).toUpperCase() + playbook.win.plural.slice(1)} from your site only show once the Meta pixel is connected.`}
         sub={
           salesBlind ? (
             <button onClick={() => openTab("setup", "tracking")} className="text-[11px] font-medium text-primary-500 hover:underline">

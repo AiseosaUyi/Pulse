@@ -8,13 +8,13 @@ import { Dialog } from "@/components/ui/Dialog";
 import { money } from "@/lib/ads/metrics";
 import { useAdsUi } from "./ads-ui";
 
-const TERMS: Array<[string, string]> = [
-  ["Result", "What the campaign was set up to get: a site visit, a WhatsApp chat or a sale. Each campaign is judged on its own result."],
+const terms = (win: string): Array<[string, string]> => [
+  ["Result", `What the campaign was set up to get: a site visit, a chat or a ${win}. Each campaign is judged on its own result.`],
   ["Cost per result", "Spend divided by results. The one number to watch. Lower is better."],
   ["Link click rate (CTR)", "Out of everyone who saw the ad, the share who tapped the link. 1% or more is healthy. Above 8% usually means accidental taps."],
   ["Landing rate", "Out of those taps, the share whose page actually loaded. Under 50% means slow pages or accidental taps."],
   ["Frequency", "How many times one person saw the ad on average. Above 3 the ad is getting tired."],
-  ["Return on ad spend", "Sales from the ad divided by what it cost. Needs the Meta pixel or orders in Pulse."],
+  ["Return on ad spend", "Money made from the ad divided by what it cost. Needs the Meta pixel or orders in Pulse."],
 ];
 
 const RULES: Array<[string, string]> = [
@@ -22,13 +22,13 @@ const RULES: Array<[string, string]> = [
   ["Raise budgets slowly", "Up to 20% at a time on a winner, then wait 2 days. Big jumps reset learning. Pulse caps a single change at 50%."],
   ["Test 2 or 3 ads, not 10", "At a small budget, 10 ads each get too little money to show a winner."],
   ["Change the first line first", "The first line and the picture decide most of the result. Keep the first line under 125 characters."],
-  ["Use real photos", "Your products, your riders, real customers. They beat stock photos almost every time."],
+  ["Use real photos", "Your products, your team, real customers. They beat stock photos almost every time."],
   ["Keep to Facebook and Instagram", "Pulse leaves out Audience Network, where most accidental taps come from."],
   ["Pause on cost, not on feel", "Wait for a cost per result well above your target for 3 days before you pause. One bad day is noise."],
 ];
 
 export function HelpPanel({ targetCost, currency }: { targetCost: number | null; currency: string }) {
-  const { helpOpen, setHelpOpen, openTab } = useAdsUi();
+  const { helpOpen, setHelpOpen, openTab, playbook } = useAdsUi();
   return (
     <Dialog open={helpOpen} onClose={() => setHelpOpen(false)} size="lg">
       <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
@@ -70,7 +70,7 @@ export function HelpPanel({ targetCost, currency }: { targetCost: number | null;
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">What the numbers mean</h3>
           <dl className="mt-2 divide-y divide-border/40">
-            {TERMS.map(([t, d]) => (
+            {terms(playbook.win.singular).map(([t, d]) => (
               <div key={t} className="grid gap-1 py-2 sm:grid-cols-[160px_1fr]">
                 <dt className="font-medium text-foreground">{t}</dt>
                 <dd className="text-text-secondary">{d}</dd>

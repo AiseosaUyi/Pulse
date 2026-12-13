@@ -57,11 +57,20 @@ async function run<T extends z.ZodTypeAny>(
   }
 }
 
-const STYLE = [
-  "Write for a busy founder in Nigeria who runs their own Meta ads.",
-  "Short sentences. Plain words. No jargon unless explained in the same sentence.",
-  "Never use em dashes, en dashes, semicolons or exclamation marks.",
-].join("\n");
+/** Where the business sells and what one result is, from the tenant's ads playbook. */
+export interface AdsMarket {
+  countryName: string;
+  win: { singular: string; plural: string };
+}
+
+function style(market: AdsMarket): string {
+  return [
+    `Write for a busy founder in ${market.countryName} who runs their own Meta ads.`,
+    `One result for this business is one ${market.win.singular}. Call results ${market.win.plural}, not sales or purchases, unless that is the same word.`,
+    "Short sentences. Plain words. No jargon unless explained in the same sentence.",
+    "Never use em dashes, en dashes, semicolons or exclamation marks.",
+  ].join("\n");
+}
 
 // ─── Summary ─────────────────────────────────────────────────────────
 
@@ -80,11 +89,12 @@ export async function summarizeAds(input: {
   periodLabel: string;
   facts: string[];
   insights: Insight[];
+  market: AdsMarket;
 }): Promise<AdsSummary> {
   const { voice, positioning } = await getBrandContext(input.tenantSlug);
   const system = [
     `You are the ads coach for ${input.tenantName}.`,
-    STYLE,
+    style(input.market),
     "Only use the numbers in FACTS. Never invent a number, a result or a cause.",
     "If FINDINGS is empty, say things look steady and suggest testing one new ad.",
     buildPositioningBlock(positioning),
@@ -109,7 +119,7 @@ export const adCopySchema = z.object({
   options: z
     .array(
       z.object({
-        angle: z.string().describe("2 to 4 words naming the angle, e.g. 'Party in an hour'."),
+        angle: z.string().describe("2 to 4 words naming the angle, e.g. 'Ready in minutes'."),
         primaryText: z.string().describe(`Main text. The first ${PRIMARY_TEXT_VISIBLE} characters must hook on their own.`),
         headline: z.string().describe(`At most ${HEADLINE_MAX} characters.`),
         description: z.string().nullable(),
@@ -125,23 +135,24 @@ export async function writeAdCopy(input: {
   goal: LaunchGoal;
   brief: string;
   cities: string[];
+  market: AdsMarket;
 }): Promise<AdCopyOption[]> {
   const { voice, positioning } = await getBrandContext(input.tenantSlug);
   const goalLine =
     input.goal === "messages"
       ? "The ad opens a WhatsApp chat. End with a reason to message now."
       : input.goal === "sales"
-        ? "The ad sends people to buy on the website. Make the offer and next step clear."
+        ? `The ad sends people to the website to become one ${input.market.win.singular}. Make the offer and next step clear.`
         : input.goal === "awareness"
           ? "The ad is for reach. Make the brand memorable in one line."
           : "The ad sends people to the website. Give a reason to tap.";
   const system = [
     `You write Meta (Facebook and Instagram) ads for ${input.tenantName}.`,
-    STYLE,
+    style(input.market),
     "Hook in the first line: a specific moment, a number or a question. Never start with the brand name.",
     "No hashtags. At most one emoji per option. No claims the brand positioning does not support. No prices unless the brief gives them.",
     goalLine,
-    input.cities.length ? `Audience is in: ${input.cities.join(", ")}.` : "",
+    input.cities.length ? `Audience is in: ${input.cities.join(", ")}, ${input.market.countryName}.` : `Audience is anywhere in ${input.market.countryName}.`,
     buildPositioningBlock(positioning),
     voice ? `Brand voice: ${JSON.stringify(voice).slice(0, 800)}` : "",
   ].join("\n\n");

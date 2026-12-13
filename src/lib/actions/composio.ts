@@ -154,7 +154,7 @@ export async function confirmComposioConnection(
             platform: "meta",
             externalAccountId: acc.id,
             accountName: acc.name,
-            currency: acc.currency ?? "NGN",
+            currency: acc.currency ?? undefined,
             timezone: acc.timezoneName,
             connectedAccountId: row.id,
           });

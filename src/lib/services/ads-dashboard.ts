@@ -18,6 +18,8 @@ import {
   computeMetrics,
   periodRange,
   resultKindFor,
+  resultLabelFor,
+  winResultKind,
   type Deltas,
   type InsightRow,
   type Metrics,
@@ -29,6 +31,8 @@ import { buildInsights, healthByTarget, type Insight, type InsightSeverity } fro
 import { businessNumbers, citiesFromGeoScope, parseAdsProfile, type AdsProfile, type BusinessNumbers } from "@/lib/ads/profile";
 import type { AdAccountRecord, AdBudgetRuleRecord } from "@/lib/types/ads-platform";
 import type { AdAlertRecord } from "@/lib/services/ad-alerts";
+import { resolveMarket, type Playbook } from "@/lib/ads/playbook";
+import { playbookFromSettings } from "@/lib/services/ads-playbook";
 
 const PAGE = 1000;
 
@@ -77,7 +81,7 @@ export interface CampaignRow {
 }
 
 export interface SetupItem {
-  id: "tracking" | "target" | "orders" | "page" | "guardrail" | "connect";
+  id: "playbook" | "tracking" | "target" | "orders" | "page" | "guardrail" | "connect";
   title: string;
   why: string;
   action: string;
@@ -120,6 +124,12 @@ export interface AdsDashboard {
   insights: Insight[];
   setup: SetupItem[];
   profile: AdsProfile;
+  /** What this tenant's ads are for: country, win wording, goals. */
+  playbook: Playbook;
+  /** False until an owner picks what their ads are for. */
+  playbookConfigured: boolean;
+  /** Country, currency and timezone in use (playbook, else ad account, else fallbacks). */
+  market: { country: string; currency: string; timezone: string };
   business: BusinessNumbers;
   hasPixel: boolean;
   hasOrders: boolean;
@@ -212,15 +222,21 @@ export async function getAdsDashboard(
   const selected = opts.accountId && allAccounts.some((a) => a.id === opts.accountId) ? opts.accountId : null;
   const accounts = selected ? allAccounts.filter((a) => a.id === selected) : allAccounts;
   const accountIds = accounts.map((a) => a.id);
-  const timeZone = accounts.find((a) => a.timezone)?.timezone ?? DEFAULT_AD_TIMEZONE;
+  const tenantRes = await admin.from("tenants").select("settings").eq("slug", tenantSlug).single();
+  const settings = (tenantRes.data?.settings ?? {}) as Record<string, unknown>;
+  const { playbook, configured: playbookConfigured } = playbookFromSettings(settings);
+  const market = resolveMarket(playbook, {
+    currency: pickCurrency(accounts.map((a) => a.currency), "") || null,
+    timezone: accounts.find((a) => a.timezone)?.timezone ?? null,
+  });
+  const timeZone = market.timezone || DEFAULT_AD_TIMEZONE;
   const period = periodRange(opts.period, now, timeZone);
-  const currency = pickCurrency(accounts.map((a) => a.currency));
+  const currency = market.currency;
 
   const since90 = new Date(now.getTime() - 90 * 86400000).toISOString();
   const monthKey = currentMonthKey(now, timeZone);
 
-  const [tenantRes, campaignsRes, adSetsRes, adsRes, insightRows, alerts, rules, monthly, ordersRes, changesRes] = await Promise.all([
-    admin.from("tenants").select("settings").eq("slug", tenantSlug).single(),
+  const [campaignsRes, adSetsRes, adsRes, insightRows, alerts, rules, monthly, ordersRes, changesRes] = await Promise.all([
     accountIds.length
       ? admin
           .from("ad_campaigns")
@@ -246,7 +262,6 @@ export async function getAdsDashboard(
       .limit(20),
   ]);
 
-  const settings = (tenantRes.data?.settings ?? {}) as Record<string, unknown>;
   const outbound = (settings.outbound_filters ?? settings.outboundFilters) as { geoScope?: unknown } | undefined;
   const profile = parseAdsProfile(settings.ads, citiesFromGeoScope(outbound?.geoScope));
 
@@ -296,7 +311,7 @@ export async function getAdsDashboard(
     const ext = c.external_id as string;
     const sets = adSetsByCampaign.get(c.id as string) ?? [];
     const goal = (sets.find((s) => s.status === "active") ?? sets[0])?.optimization_goal as string | undefined;
-    const kind = resultKindFor(c.objective as string | null, goal);
+    const kind = resultKindFor(c.objective as string | null, goal, playbook.win.kind);
     const curM = computeMetrics(cur.get(groupKey("campaign", accountId, ext)) ?? [], kind);
     const prevM = computeMetrics(prev.get(groupKey("campaign", accountId, ext)) ?? [], kind);
     const account = accountById.get(accountId);
@@ -356,7 +371,7 @@ export async function getAdsDashboard(
   // so the KPI uses the goal that most of the spend went to.
   const spendByKind = new Map<ResultKind, number>();
   for (const c of campaigns) spendByKind.set(c.resultKind, (spendByKind.get(c.resultKind) ?? 0) + c.cur.spend + c.prev.spend * 0.001);
-  const mainResultKind = [...spendByKind.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "purchase";
+  const mainResultKind = [...spendByKind.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? winResultKind(playbook.win.kind);
   const mixedResults = [...spendByKind.entries()].filter(([, v]) => v > 0).length > 1;
 
   const allCur: InsightRow[] = [];
@@ -407,6 +422,7 @@ export async function getAdsDashboard(
     hasPixel,
     hasOrders,
     spentLast2Days,
+    labelFor: (k) => resultLabelFor(k, playbook),
     account: { cur: kpis, deltas },
     campaigns: campaigns.map((c) => ({
       adAccountId: c.adAccountId,
@@ -450,13 +466,15 @@ export async function getAdsDashboard(
   );
 
   const setup: SetupItem[] = [];
+  if (!playbookConfigured)
+    setup.push({ id: "playbook", title: "Set up what your ads are for", why: "Pick what a win is for your business, so Pulse uses your words, your country and the right Meta goal.", action: "Set it" });
   if (allAccounts.length === 0) {
     setup.push({ id: "connect", title: "Connect your Meta ad account", why: "See spend, get daily moves and launch ads from here.", action: "Connect", href: "/settings/integrations" });
   } else {
     if (!hasPixel && accounts.some((a) => a.platform === "meta"))
-      setup.push({ id: "tracking", title: "Track sales (Meta pixel)", why: "Without the Meta pixel, Meta can only find clickers, not buyers.", action: "Set up" });
+      setup.push({ id: "tracking", title: `Track ${playbook.win.plural} (Meta pixel)`, why: `Without the Meta pixel, Meta can only find clickers, not people who become ${playbook.win.plural}.`, action: "Set up" });
     if (!business.targetCost)
-      setup.push({ id: "target", title: "Set your target cost", why: "Your target cost per sale lets Pulse say what is working.", action: "Set it" });
+      setup.push({ id: "target", title: "Set your target cost", why: `Your target cost per ${playbook.win.singular} lets Pulse say what is working.`, action: "Set it" });
     if (!hasOrders && !profile.averageOrderValue)
       setup.push({ id: "orders", title: "Add average order value", why: "Pulse has no orders for you, so it can't work out your return on ad spend.", action: "Add it" });
     if (!profile.defaultPageId)
@@ -481,6 +499,9 @@ export async function getAdsDashboard(
     insights,
     setup,
     profile,
+    playbook,
+    playbookConfigured,
+    market,
     business,
     hasPixel,
     hasOrders,

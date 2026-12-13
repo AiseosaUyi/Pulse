@@ -2,10 +2,10 @@
 
 import { Fragment, useState } from "react";
 import { ChevronRight, ExternalLink, ImageOff, Loader2, Pencil } from "lucide-react";
-import { RESULT_LABEL, count, money, pct } from "@/lib/ads/metrics";
+import { count, money, pct } from "@/lib/ads/metrics";
 import type { CampaignRow } from "@/lib/services/ads-dashboard";
-import type { InsightSeverity } from "@/lib/ads/insights";
-import { useAdControls, type ControlTarget } from "./ads-ui";
+import { CUSTOMER_KINDS, type InsightSeverity } from "@/lib/ads/insights";
+import { useAdControls, useAdsUi, type ControlTarget } from "./ads-ui";
 
 const DOT: Record<InsightSeverity | "ok" | "idle", { cls: string; label: string }> = {
   urgent: { cls: "bg-status-red", label: "Needs action" },
@@ -61,6 +61,7 @@ export function CampaignsTable({
   accountExternalIds: Record<string, string>;
 }) {
   const { setStatus, changeBudget, busyId, canEdit } = useAdControls();
+  const { labelFor } = useAdsUi();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<"spending" | "active" | "all">("spending");
 
@@ -141,7 +142,7 @@ export function CampaignsTable({
                   const id = `${c.adAccountId}:${c.externalId}`;
                   const isOpen = open.has(id);
                   const target: ControlTarget = { adAccountId: c.adAccountId, level: "campaign", externalId: c.externalId, name: c.name };
-                  const label = RESULT_LABEL[c.resultKind];
+                  const label = labelFor(c.resultKind);
                   const editable = (c.budgetMode === "daily" || c.budgetMode === "lifetime") && (c.budgetAmount ?? 0) > 0;
                   const cost = c.cur.costPerResult;
                   return (
@@ -194,7 +195,7 @@ export function CampaignsTable({
                         <td className={`${td} text-right text-foreground`}>{count(c.cur.results)}</td>
                         <td className={`${td} text-right`}>
                           {cost != null ? (
-                            <span className={targetCost && ["purchase", "lead", "conversation"].includes(c.resultKind) ? (cost <= targetCost ? "text-status-green" : "text-status-red") : "text-foreground"}>
+                            <span className={targetCost && CUSTOMER_KINDS.includes(c.resultKind) ? (cost <= targetCost ? "text-status-green" : "text-status-red") : "text-foreground"}>
                               {money(cost, currency)}
                             </span>
                           ) : (
@@ -243,7 +244,7 @@ export function CampaignsTable({
                       <dd className="font-medium text-foreground">{money(c.cur.spend, currency)}</dd>
                     </div>
                     <div>
-                      <dt className="text-text-muted">{RESULT_LABEL[c.resultKind].many}</dt>
+                      <dt className="text-text-muted">{labelFor(c.resultKind).many}</dt>
                       <dd className="font-medium text-foreground">{count(c.cur.results)}</dd>
                     </div>
                     <div>
@@ -274,6 +275,7 @@ export function CampaignsTable({
 
 function Expanded({ c, currency, accountExternalId }: { c: CampaignRow; currency: string; accountExternalId?: string }) {
   const { setStatus, busyId } = useAdControls();
+  const { labelFor } = useAdsUi();
   const ads = c.adSets.flatMap((s) => s.ads.map((a) => ({ ...a, adSetName: s.name })));
   return (
     <div className="space-y-3">
@@ -315,7 +317,7 @@ function Expanded({ c, currency, accountExternalId }: { c: CampaignRow; currency
                 </div>
                 <p className="truncate text-[11px] text-text-muted">{a.adSetName}</p>
                 <p className="mt-1 text-[11px] text-text-secondary">
-                  {money(a.cur.spend, currency)} · {count(a.cur.results)} {RESULT_LABEL[c.resultKind].many} · CTR {a.cur.linkCtr != null ? pct(a.cur.linkCtr, 2) : "-"}
+                  {money(a.cur.spend, currency)} · {count(a.cur.results)} {labelFor(c.resultKind).many} · CTR {a.cur.linkCtr != null ? pct(a.cur.linkCtr, 2) : "-"}
                   {a.health && <span className="ml-1 font-medium text-status-yellow">· {a.health.title}</span>}
                 </p>
               </div>

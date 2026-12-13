@@ -5,7 +5,7 @@
 //
 // Copy rules: short sentences, real numbers, no em or en dashes.
 
-import { RESULT_LABEL, count, money, pct, type Deltas, type Metrics, type ResultKind } from "@/lib/ads/metrics";
+import { RESULT_LABEL, count, money, pct, type Deltas, type Metrics, type ResultKind, type ResultLabel } from "@/lib/ads/metrics";
 
 // Thresholds. Rough industry rules of thumb, tuned to stay quiet on noise.
 export const BLEED_MULTIPLE = 2; // spent 2x the target cost with nothing to show
@@ -58,13 +58,13 @@ export interface Insight {
   why: string;
   /** What to do, in one short line. */
   fix: string;
-  /** Naira per week at risk or to gain. Used to sort. */
+  /** Money per week at risk or to gain, in the account currency. Used to sort. */
   moneyAtStake: number;
   action: { kind: InsightActionKind; label: string; target?: InsightTarget; budgetPct?: number };
 }
 
 /** "Customer actions": results worth a target cost. Traffic and reach are judged on trend instead. */
-export const CUSTOMER_KINDS: ResultKind[] = ["purchase", "lead", "conversation"];
+export const CUSTOMER_KINDS: ResultKind[] = ["purchase", "signup", "lead", "conversation"];
 
 export interface CampaignInput {
   adAccountId: string;
@@ -108,6 +108,8 @@ export interface InsightsInput {
   account: { cur: Metrics; deltas: Deltas };
   campaigns: CampaignInput[];
   ads: AdInput[];
+  /** Wording per result kind, from the playbook (resultLabelFor). Defaults to RESULT_LABEL. */
+  labelFor?: (kind: ResultKind) => ResultLabel;
 }
 
 const SEVERITY_ORDER: Record<InsightSeverity, number> = { urgent: 0, warn: 1, tip: 2 };
@@ -133,6 +135,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
   const { currency: cur, targetCost, periodDays: days } = input;
   const m = (n: number) => money(n, cur);
   const acct = input.account.cur;
+  const labelFor = input.labelFor ?? ((k: ResultKind) => RESULT_LABEL[k]);
 
   // Nothing is running.
   const anyActive = input.campaigns.some((c) => c.status === "active");
@@ -151,15 +154,18 @@ export function buildInsights(input: InsightsInput): Insight[] {
   }
 
   // Sales campaigns with no way to see sales.
-  const salesSpend = input.campaigns.filter((c) => c.resultKind === "purchase").reduce((s, c) => s + c.cur.spend, 0);
-  const salesResults = input.campaigns.filter((c) => c.resultKind === "purchase").reduce((s, c) => s + c.cur.results, 0);
+  const pixelKinds: ResultKind[] = ["purchase", "signup"];
+  const pixelCampaigns = input.campaigns.filter((c) => pixelKinds.includes(c.resultKind));
+  const salesSpend = pixelCampaigns.reduce((s, c) => s + c.cur.spend, 0);
+  const salesResults = pixelCampaigns.reduce((s, c) => s + c.cur.results, 0);
+  const salesWord = labelFor(pixelCampaigns[0]?.resultKind ?? "purchase").many;
   if (!input.hasPixel && salesSpend > 0 && salesResults === 0) {
     out.push({
       id: "no_tracking",
       severity: "urgent",
-      title: "Meta can't see your sales",
-      why: `You spent ${m(salesSpend)} on sales campaigns and Meta recorded 0 purchases, because no pixel is connected.`,
-      fix: "Connect the Meta pixel so Meta can find buyers, not just clickers.",
+      title: `Meta can't see your ${salesWord}`,
+      why: `You spent ${m(salesSpend)} on sales campaigns and Meta recorded 0 ${salesWord}, because no pixel is connected.`,
+      fix: "Connect the Meta pixel so Meta can find the people who act, not just clickers.",
       moneyAtStake: perWeek(salesSpend, days),
       action: { kind: "setup_tracking", label: "Set up tracking" },
     });
@@ -199,7 +205,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
   }
 
   for (const c of input.campaigns) {
-    const label = RESULT_LABEL[c.resultKind];
+    const label = labelFor(c.resultKind);
     const isCustomer = CUSTOMER_KINDS.includes(c.resultKind);
     const tgt = campaignTarget(c);
 

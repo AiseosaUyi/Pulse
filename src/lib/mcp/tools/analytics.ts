@@ -5,6 +5,7 @@ import { getDashboardStatsApi } from "@/lib/services/dashboard";
 import { listOwnMetricsApi } from "@/lib/services/own-metrics";
 import { getLatestWeeklyReviewApi } from "@/lib/services/weekly-reviews";
 import { listCampaignsApi, getCampaignSummaryApi } from "@/lib/services/campaigns";
+import { getPlaybookForApi } from "@/lib/services/ads-playbook";
 
 const PLATFORMS = ["instagram", "tiktok", "twitter", "linkedin"] as const;
 const CAMPAIGN_STATUSES = ["draft", "active", "paused", "completed"] as const;
@@ -63,15 +64,15 @@ export function registerAnalyticsTools(server: McpServer) {
     {
       title: "Get ad campaign summary",
       description:
-        "Aggregate totals from the hand-typed campaigns list (source: manual_entry, not a connected ad account): spend, revenue, ROAS, impressions/clicks/conversions, active vs total campaign count. Read-only.",
+        "Aggregate totals from the hand-typed campaigns list (source: manual_entry, not a connected ad account): spend, revenue, ROAS, impressions/clicks/conversions, active vs total campaign count. Also returns `playbook`: this tenant's ads playbook (country, currency, what one win is and its wording, enabled goals, where wins are counted, guardrail multiples, the Meta event Sales ads optimise for, `configured` false until an owner sets it). Read-only.",
       inputSchema: {},
     },
     async (_args: Record<string, never>, extra: ToolHandlerExtra) => {
       const gate = requireToolScope(extra, "analytics:read");
       if (!gate.ok) return gate.error;
       const { tenantSlug, admin } = gate.context;
-      const summary = await getCampaignSummaryApi(admin, tenantSlug);
-      return mcpToolResult(summary);
+      const [summary, playbook] = await Promise.all([getCampaignSummaryApi(admin, tenantSlug), getPlaybookForApi(tenantSlug)]);
+      return mcpToolResult({ ...summary, playbook });
     }
   );
 

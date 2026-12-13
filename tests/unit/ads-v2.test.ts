@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compare, computeMetrics, periodRange, resultKindFor, type InsightRow } from "@/lib/ads/metrics";
 import { buildInsights, healthByTarget, type CampaignInput, type InsightsInput } from "@/lib/ads/insights";
 import { canChangeLiveAds, checkBudgetChange, stepBudget } from "@/lib/ads/control-guards";
-import { buildLaunchPlan, geoTargeting, launchInputSchema, normalizeCta, suggestedDailyBudget, type LaunchInput } from "@/lib/ads/launch-plan";
+import { buildLaunchPlan, dailyBudgetProblem, geoTargeting, launchedStructure, launchInputSchema, normalizeCta, suggestedDailyBudget, type LaunchInput } from "@/lib/ads/launch-plan";
 import { businessNumbers, citiesFromGeoScope, parseAdsProfile } from "@/lib/ads/profile";
 
 const row = (p: Partial<InsightRow> = {}): InsightRow => ({
@@ -91,8 +91,8 @@ describe("compare", () => {
 
 describe("periodRange", () => {
   const now = new Date("2026-12-13T09:00:00Z");
-  it("last 7 days ends today in Lagos and compares with the 7 before", () => {
-    const p = periodRange("last7", now);
+  it("last 7 days ends today in the account timezone and compares with the 7 before", () => {
+    const p = periodRange("last7", now, "Africa/Lagos");
     expect(p).toMatchObject({ from: "2026-12-07", to: "2026-12-13", prevFrom: "2026-11-30", prevTo: "2026-12-06", days: 7 });
   });
   it("the current month runs to today", () => {
@@ -297,7 +297,10 @@ describe("control guards", () => {
   it("refuses ad-set budgets, zero and Meta's floor", () => {
     expect(checkBudgetChange({ budgetMode: "adset_managed", current: null, next: 3000 }).ok).toBe(false);
     expect(checkBudgetChange({ budgetMode: "daily", current: 5000, next: 0 }).ok).toBe(false);
-    expect(checkBudgetChange({ budgetMode: "daily", current: 1200, next: 900 }).ok).toBe(false);
+    // Meta's minimum comes from the ad account; unknown never blocks.
+    expect(checkBudgetChange({ budgetMode: "daily", current: 1200, next: 900, currency: "NGN", minDaily: 1000 })).toEqual({ ok: false, error: "Meta needs at least ₦1,000 a day on this ad account." });
+    expect(checkBudgetChange({ budgetMode: "daily", current: 1200, next: 900 }).ok).toBe(true);
+    expect(checkBudgetChange({ budgetMode: "daily", current: 12, next: 9, currency: "USD", minDaily: 1 }).ok).toBe(true);
     expect(checkBudgetChange({ budgetMode: "lifetime", current: 1200, next: 900 }).ok).toBe(true);
   });
   it("stepBudget rounds to clean amounts", () => {
@@ -333,8 +336,10 @@ describe("launch plan", () => {
     // Composio can't build WhatsApp ads yet.
     expect(launchInputSchema.safeParse({ ...base, goal: "messages", link: null }).success).toBe(false);
     expect(launchInputSchema.safeParse({ ...base, ageMin: 50, ageMax: 30 }).success).toBe(false);
-    // Meta refused ₦1,000 a day on Sippy Life (subcode 3858558).
-    expect(launchInputSchema.safeParse({ ...base, dailyBudget: 1000 }).success).toBe(false);
+    // No fixed floor in the schema: Meta's per-account minimum is checked in the wizard and mapped from Meta's refusal.
+    expect(launchInputSchema.safeParse({ ...base, dailyBudget: 1000 }).success).toBe(true);
+    expect(launchInputSchema.safeParse({ ...base, dailyBudget: 5 }).success).toBe(true);
+    expect(launchInputSchema.safeParse({ ...base, dailyBudget: 0 }).success).toBe(false);
   });
 
   it("traffic optimises for link clicks (Composio's enum) with a campaign budget in kobo", () => {
@@ -363,21 +368,58 @@ describe("launch plan", () => {
     expect(buildLaunchPlan({ ...base, goal: "sales" }, { pixelId: "999" }).adSet.promotedObject).toEqual({ pixel_id: "999", custom_event_type: "PURCHASE" });
   });
 
-  it("geo targeting in Composio's shape", () => {
-    expect(geoTargeting([])).toEqual({ location_type: "countries", locations: ["NG"] });
-    expect(geoTargeting([{ key: "1630653", type: "city" }, { key: "1611075", type: "city" }])).toEqual({
+  it("sales optimises for the tenant's win event", () => {
+    expect(buildLaunchPlan({ ...base, goal: "sales" }, { pixelId: "999", customEventType: "COMPLETE_REGISTRATION" }).adSet.promotedObject).toEqual({
+      pixel_id: "999",
+      custom_event_type: "COMPLETE_REGISTRATION",
+    });
+  });
+
+  it("end date uses the ad account's timezone offset", () => {
+    expect(buildLaunchPlan({ ...base, endDate: "2026-12-31" }, { pixelId: null, timeZone: "Africa/Lagos" }).adSet.endTime).toBe("2026-12-31T23:59:00+0100");
+    expect(buildLaunchPlan({ ...base, endDate: "2026-12-31" }, { pixelId: null, timeZone: "Africa/Nairobi" }).adSet.endTime).toBe("2026-12-31T23:59:00+0300");
+    expect(buildLaunchPlan({ ...base, endDate: "2026-12-31" }, { pixelId: null }).adSet.endTime).toBe("2026-12-31T23:59:00+0000");
+  });
+
+  it("geo targeting in Composio's shape, whole country from the playbook", () => {
+    expect(geoTargeting([], "NG")).toEqual({ location_type: "countries", locations: ["NG"] });
+    expect(geoTargeting([], "GH")).toEqual({ location_type: "countries", locations: ["GH"] });
+    expect(geoTargeting([{ key: "1630653", type: "city" }, { key: "1611075", type: "city" }], "NG")).toEqual({
       location_type: "cities",
       locations: ["1630653", "1611075"],
       location_radius: 16,
     });
-    expect(geoTargeting([{ key: "2575", type: "region" }])).toEqual({ location_type: "regions", locations: ["2575"] });
-    expect(() => geoTargeting([{ key: "2575", type: "region" }, { key: "1", type: "city" }])).toThrow(/cities or states/);
+    expect(geoTargeting([{ key: "2575", type: "region" }], "NG")).toEqual({ location_type: "regions", locations: ["2575"] });
+    expect(() => geoTargeting([{ key: "2575", type: "region" }, { key: "1", type: "city" }], "NG")).toThrow(/cities or states/);
   });
 
   it("suggested budget", () => {
-    expect(suggestedDailyBudget(null)).toBe(3000);
-    expect(suggestedDailyBudget(500)).toBe(3000);
-    expect(suggestedDailyBudget(1800)).toBe(3500);
+    expect(suggestedDailyBudget(null)).toBeNull();
+    expect(suggestedDailyBudget(null, 3000)).toBe(6000);
+    expect(suggestedDailyBudget(null, null, 90000)).toBe(3000);
+    expect(suggestedDailyBudget(500, 3000)).toBe(3000);
+    expect(suggestedDailyBudget(1800, 3000)).toBe(3500);
+    expect(suggestedDailyBudget(12, 1)).toBe(25);
+  });
+
+  it("daily budget problems", () => {
+    const fmt = (n: number) => `$${n}`;
+    expect(dailyBudgetProblem(0, null, fmt)).toMatch(/above zero/);
+    expect(dailyBudgetProblem(5, null, fmt)).toBeNull();
+    expect(dailyBudgetProblem(5, 10, fmt)).toBe("Meta needs at least $10 a day on this ad account.");
+    expect(dailyBudgetProblem(10, 10, fmt)).toBeNull();
+  });
+
+  it("launched structure rows, so the campaign shows before the nightly sync", () => {
+    const plan = buildLaunchPlan(base, { pixelId: null });
+    const targeting = { ...plan.adSet.targetingBase, location_type: "countries", locations: ["NG"] };
+    const rows = launchedStructure(base, plan, { campaignId: "c1", adSetId: "s1", adId: "a1" }, targeting);
+    expect(rows.campaign).toMatchObject({ externalId: "c1", name: "Weekend drinks", objective: "OUTCOME_TRAFFIC", status: "paused", budgetMode: "daily", budgetAmount: 3000 });
+    expect(rows.adSet).toMatchObject({ externalId: "s1", campaignExternalId: "c1", optimizationGoal: "LINK_CLICKS", status: "paused", targeting });
+    expect(rows.ad).toMatchObject({ externalId: "a1", adSetExternalId: "s1", status: "paused", creativeExternalId: null });
+    const partial = launchedStructure(base, plan, { campaignId: "c1" }, targeting);
+    expect(partial.adSet).toBeNull();
+    expect(partial.ad).toBeNull();
   });
 });
 

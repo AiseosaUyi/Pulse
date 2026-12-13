@@ -456,6 +456,11 @@ in-app dashboard widget renders (`socialReach`, `activeLeads`, `adSpend`, `conne
 
 **`GET /api/v1/analytics/ads/overview`** — no pagination, no filters. Reads the `campaigns` table (the
 same rows `analytics/overview`'s `adSpend` figure sums) so a caller can see which campaigns make up that total.
+The response also carries `playbook` (read-only, from `tenants.settings.ads.playbook`): `preset`, `country`,
+`countryName`, `currency`/`timezone` (null = taken from the ad account), `win` (`kind`, `singular`, `plural`),
+`costPerWinLabel`, `goals`, `winSource`, `examples`, `guardrails`, `metaEvent` (the pixel event and the
+`custom_event_type` Sales ads optimise for) and `configured` (false until an owner sets it in Ads, Setup).
+MCP twin: `pulse_ads_overview`.
 
 **`GET /api/v1/analytics/ads?status=active&limit=25&offset=0`**
 

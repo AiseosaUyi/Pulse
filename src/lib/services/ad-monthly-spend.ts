@@ -7,6 +7,7 @@
 // slug always comes from the auth context, never from user input.
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getFallbackMarket } from "@/lib/services/ads-playbook";
 import {
   DEFAULT_AD_TIMEZONE,
   clampMonths,
@@ -51,8 +52,11 @@ async function loadLookups(tenantSlug: string): Promise<Lookups> {
       accountName: accountNames.get(c.ad_account_id as string) ?? null,
     });
   }
-  const timeZone = (accounts.find((a) => a.timezone)?.timezone as string | undefined) ?? DEFAULT_AD_TIMEZONE;
-  return { campaigns, accountNames, currency: pickCurrency(accounts.map((a) => a.currency as string)), timeZone };
+  const own = accounts.find((a) => a.timezone)?.timezone as string | undefined;
+  const hasCurrency = accounts.some((a) => a.currency);
+  const fallback = own && hasCurrency ? null : await getFallbackMarket(tenantSlug).catch(() => null);
+  const timeZone = own ?? fallback?.timezone ?? DEFAULT_AD_TIMEZONE;
+  return { campaigns, accountNames, currency: pickCurrency(accounts.map((a) => a.currency as string), fallback?.currency), timeZone };
 }
 
 /** All campaign-level insight rows with since <= date <= until, paged past PostgREST's row cap. */
