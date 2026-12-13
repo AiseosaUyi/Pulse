@@ -71,19 +71,21 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const fileRef = useRef<HTMLInputElement>(null);
   // Ask Meta up front whether this login can create ads on the account, so a
   // view-only role or a missing card shows here, not after four steps.
-  const [readiness, setReadiness] = useState<Record<string, LaunchReadiness | "checking">>({});
+  // Results are keyed by account, so a late answer is never stale: each account
+  // is asked once, and "checking" is simply "no answer yet".
+  const [readiness, setReadiness] = useState<Record<string, LaunchReadiness>>({});
+  const asked = useRef(new Set<string>());
   useEffect(() => {
-    if (!accountId || readiness[accountId]) return;
-    let live = true;
-    void Promise.resolve().then(() => live && setReadiness((r) => ({ ...r, [accountId]: "checking" })));
-    getLaunchReadinessAction(accountId).then((res) => {
-      if (live) setReadiness((r) => ({ ...r, [accountId]: res.success ? res.readiness : { ready: true, blockers: [] } }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [accountId, readiness]);
-  const ready = readiness[accountId];
+    if (!accountId || asked.current.has(accountId)) return;
+    asked.current.add(accountId);
+    const failOpen: LaunchReadiness = { ready: true, blockers: [] };
+    // Fail open after 15s: a slow Meta answer must never stall the wizard.
+    const timeout = new Promise<{ success: false }>((resolve) => setTimeout(() => resolve({ success: false }), 15_000));
+    Promise.race([getLaunchReadinessAction(accountId), timeout])
+      .then((res) => setReadiness((r) => ({ ...r, [accountId]: res.success ? res.readiness : failOpen })))
+      .catch(() => setReadiness((r) => ({ ...r, [accountId]: failOpen })));
+  }, [accountId]);
+  const ready = (accountId ? (readiness[accountId] ?? "checking") : undefined) as LaunchReadiness | "checking" | undefined;
   const blocked = !!ready && ready !== "checking" && !ready.ready;
 
   const noPage = !profile.defaultPageId;
