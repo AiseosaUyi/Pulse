@@ -409,6 +409,203 @@ export async function updateMetaCampaignBudget(
   });
 }
 
+/**
+ * Reads the campaign back from Meta and checks the budget it stored.
+ * Composio's docs say "account currency" while Meta's API (and Composio's
+ * own read path above) use minor units, so every budget write is checked:
+ * a 100x mistake on a live campaign would spend real money.
+ */
+export async function verifyMetaCampaignBudget(conn: ResolvedConnection, campaignId: string, expectedMajor: number): Promise<void> {
+  const c = await getMetaCampaign(conn, campaignId);
+  const got = c.budgetAmount;
+  if (got == null || Math.abs(got - expectedMajor) > Math.max(1, expectedMajor * 0.01)) {
+    throw new BudgetMismatchError(expectedMajor, got);
+  }
+}
+
+export class BudgetMismatchError extends Error {
+  constructor(
+    public expected: number,
+    public got: number | null
+  ) {
+    super(`Meta saved a budget of ${got ?? "nothing"} instead of ${expected}`);
+    this.name = "BudgetMismatchError";
+  }
+}
+
+// ─── Control + launch (Ads page) ────────────────────────────────────
+// Composio's metaads toolkit (docs.composio.dev/toolkits/metaads) has
+// SET_AD_OBJECT_STATUS for campaign, ad set and ad, and CREATE_* tools for
+// the launch path. Ad-set budgets have no update tool, which is why Pulse
+// creates new campaigns with a campaign-level budget.
+
+/** Pull an id out of a Composio response, whatever wrapper it comes in. */
+function pickId(data: unknown): string {
+  const d = data as { id?: unknown; data?: { id?: unknown }; response_data?: { id?: unknown } } | null;
+  const id = d?.id ?? d?.data?.id ?? d?.response_data?.id;
+  if (typeof id !== "string" && typeof id !== "number") throw new Error("Meta did not return an id");
+  return String(id);
+}
+
+function actId(accountId: string): string {
+  return accountId.startsWith("act_") ? accountId : `act_${accountId}`;
+}
+
+export async function setMetaObjectStatus(conn: ResolvedConnection, objectId: string, status: "ACTIVE" | "PAUSED"): Promise<void> {
+  await exec("METAADS_SET_AD_OBJECT_STATUS", conn, { object_id: objectId, status });
+}
+
+export interface MetaPage {
+  id: string;
+  name: string;
+}
+
+type PageList = { data?: Array<{ id?: string; name?: string }> } | Array<{ id?: string; name?: string }>;
+const toPages = (data: PageList): MetaPage[] =>
+  (Array.isArray(data) ? data : (data.data ?? [])).filter((p) => p.id).map((p) => ({ id: String(p.id), name: p.name ?? String(p.id) }));
+
+/** Facebook Pages this ad account can promote; falls back to the Pages the login manages. */
+export async function listMetaPages(conn: ResolvedConnection, accountId: string): Promise<MetaPage[]> {
+  try {
+    const pages = toPages((await exec("METAADS_LIST_PROMOTABLE_PAGES", conn, { ad_account_id: actId(accountId) })) as PageList);
+    if (pages.length > 0) return pages;
+  } catch {
+    // fall through to the login's own Pages
+  }
+  return toPages((await exec("METAADS_GET_PAGE_ACCOUNTS", conn, { fields: "id,name" })) as PageList);
+}
+
+export interface MetaGeo {
+  key: string;
+  name: string;
+  type: string; // city | region | country
+  countryCode: string | null;
+}
+
+/** Look up a place in Meta's targeting catalogue ("Lagos" -> region key). */
+export async function searchMetaGeo(conn: ResolvedConnection, q: string, countryCode = "NG"): Promise<MetaGeo[]> {
+  const data = (await exec("METAADS_LIST_TARGETING_SEARCH", conn, {
+    type: "adgeolocation",
+    q,
+    location_types: ["region", "city"],
+    limit: 25,
+  })) as { data?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+  const list = Array.isArray(data) ? data : (data.data ?? []);
+  return list
+    .filter((g) => g.key != null)
+    .map((g) => ({
+      key: String(g.key),
+      name: String(g.name ?? q),
+      type: String(g.type ?? "region"),
+      countryCode: g.country_code ? String(g.country_code) : null,
+    }))
+    .filter((g) => !g.countryCode || g.countryCode === countryCode);
+}
+
+export async function createMetaCampaign(
+  conn: ResolvedConnection,
+  input: { accountId: string; name: string; objective: string; dailyBudgetMinor: number }
+): Promise<string> {
+  const data = await exec("METAADS_CREATE_CAMPAIGN", conn, {
+    account_id: actId(input.accountId),
+    name: input.name,
+    objective: input.objective,
+    status: "PAUSED",
+    special_ad_categories: [],
+    daily_budget: input.dailyBudgetMinor,
+    bid_strategy: "LOWEST_COST_WITHOUT_CAP",
+  });
+  return pickId(data);
+}
+
+export async function createMetaAdSet(
+  conn: ResolvedConnection,
+  input: {
+    accountId: string;
+    campaignId: string;
+    name: string;
+    optimizationGoal: string;
+    destinationType?: string;
+    promotedObject?: Record<string, unknown>;
+    targeting: Record<string, unknown>;
+    startTime?: string;
+    endTime?: string;
+  }
+): Promise<string> {
+  const data = await exec("METAADS_CREATE_AD_SET", conn, {
+    account_id: actId(input.accountId),
+    campaign_id: input.campaignId,
+    name: input.name,
+    status: "PAUSED",
+    billing_event: "IMPRESSIONS",
+    optimization_goal: input.optimizationGoal,
+    ...(input.destinationType ? { destination_type: input.destinationType } : {}),
+    ...(input.promotedObject ? { promoted_object: input.promotedObject } : {}),
+    targeting: input.targeting,
+    ...(input.startTime ? { start_time: input.startTime } : {}),
+    ...(input.endTime ? { end_time: input.endTime } : {}),
+  });
+  return pickId(data);
+}
+
+export async function createMetaAdCreative(
+  conn: ResolvedConnection,
+  input: {
+    accountId: string;
+    name: string;
+    pageId: string;
+    link: string;
+    message: string;
+    headline: string;
+    description?: string;
+    imageUrl: string;
+    callToAction: { type: string; value: Record<string, unknown> };
+  }
+): Promise<string> {
+  const data = await exec("METAADS_CREATE_AD_CREATIVE", conn, {
+    account_id: actId(input.accountId),
+    name: input.name,
+    creative: {
+      name: input.name,
+      object_story_spec: {
+        page_id: input.pageId,
+        link_data: {
+          link: input.link,
+          message: input.message,
+          name: input.headline,
+          ...(input.description ? { description: input.description } : {}),
+          picture: input.imageUrl,
+          call_to_action: input.callToAction,
+        },
+      },
+    },
+  });
+  return pickId(data);
+}
+
+export async function createMetaAd(
+  conn: ResolvedConnection,
+  input: { accountId: string; adSetId: string; creativeId: string; name: string }
+): Promise<string> {
+  const data = await exec("METAADS_CREATE_AD", conn, {
+    ad_account_id: actId(input.accountId),
+    ad_set_id: input.adSetId,
+    name: input.name,
+    status: "PAUSED",
+    creative: { creative_id: input.creativeId },
+  });
+  return pickId(data);
+}
+
+/** An iframe snippet Meta renders for an existing ad. */
+export async function getMetaAdPreview(conn: ResolvedConnection, adId: string): Promise<string | null> {
+  const data = (await exec("METAADS_GET_AD_PREVIEW", conn, { object_id: adId, ad_format: "MOBILE_FEED_STANDARD" })) as
+    | { data?: Array<{ body?: string }> }
+    | Array<{ body?: string }>;
+  const list = Array.isArray(data) ? data : (data.data ?? []);
+  return list[0]?.body ?? null;
+}
+
 // ─── Profile (used by confirmComposioConnection) ───────────────────
 
 export async function getMetaAdsBusinessProfile(

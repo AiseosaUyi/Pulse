@@ -414,6 +414,27 @@ export async function pauseTikTokCampaign(accessToken: string, advertiserId: str
   });
 }
 
+export async function resumeTikTokCampaign(accessToken: string, advertiserId: string, campaignId: string): Promise<void> {
+  await ttFetch("/campaign/update/", {
+    method: "POST",
+    accessToken,
+    body: { advertiser_id: advertiserId, campaign_id: campaignId, operation_status: "ENABLE" },
+  });
+}
+
+export async function setTikTokAdGroupStatus(
+  accessToken: string,
+  advertiserId: string,
+  adGroupIds: string[],
+  status: "ENABLE" | "DISABLE"
+): Promise<void> {
+  await ttFetch("/adgroup/status/update/", {
+    method: "POST",
+    accessToken,
+    body: { advertiser_id: advertiserId, adgroup_ids: adGroupIds, operation_status: status },
+  });
+}
+
 export async function updateTikTokAdGroupBudget(
   accessToken: string,
   advertiserId: string,

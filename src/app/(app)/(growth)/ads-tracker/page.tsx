@@ -1,218 +1,132 @@
-// Ads Critic + manual campaign tracker. The AI Creative Critic is
-// the primary feature — it's the one thing we can ship on an ads
-// tab that actually reduces cost without piping in Meta/TikTok data.
-// The old campaign table is kept below as a compressed side-panel
-// for operators who still log spend by hand.
+// Ads: the page a founder opens every morning to run Meta ads.
+// Top to bottom: what to finish setting up, what to do today (rules + coach),
+// how the numbers moved, spend over time, every campaign with on/off and
+// budget controls, then tabs for winning ads, guardrails, the critic,
+// competitors and setup. One period control drives every number.
+// Spec: docs/ADS-V2-SPEC.md.
 
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Badge } from "@/components/ui/Badge";
 import { getCurrentTenant } from "@/lib/auth";
-import { getCampaigns, summarize } from "@/lib/services/campaigns";
-import { getTenant } from "@/lib/services/tenants";
-import { listAdAccountsForTenant } from "@/lib/services/ad-accounts";
-import {
-  CAMPAIGN_PLATFORM_LABELS,
-  CAMPAIGN_STATUS_LABELS,
-  type CampaignStatus,
-} from "@/lib/types/campaigns";
-import { formatCurrency } from "@/lib/utils/format";
-import { AddCampaignButton, DeleteCampaignButton } from "./client";
+import { getAdsDashboard } from "@/lib/services/ads-dashboard";
+import { RESULT_LABEL } from "@/lib/ads/metrics";
 import { AdCritiquePanel } from "./ad-critique";
-import { RealAdsSection } from "./real-ads-section";
-import { MonthlySpendSection } from "./monthly-spend-section";
+import { BudgetRulesPanel } from "./budget-rules-panel";
+import { AdsUiProvider } from "./ads-ui";
+import { CampaignsTable } from "./campaigns-table";
+import { MoreTabs } from "./more-tabs";
+import { NewAdWizard } from "./new-ad-wizard";
+import { KpiTiles, Moves, SetupStrip, Toolbar } from "./overview";
+import { CompetitorsSection } from "./sections";
+import { Trend } from "./trend";
 
-const statusBadge: Record<CampaignStatus, { variant: "active" | "overdue" | "opportunity" | "needs_posts" }> = {
-  active: { variant: "active" },
-  paused: { variant: "needs_posts" },
-  completed: { variant: "opportunity" },
-  draft: { variant: "overdue" },
-};
+type SP = Promise<{ period?: string | string[]; month?: string | string[]; account?: string | string[] }>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!match) return "—";
-  const [, y, m, d] = match;
-  return dateFormatter.format(new Date(Number(y), Number(m) - 1, Number(d)));
-}
-
-function formatPeriod(start: string | null, end: string | null): string {
-  if (!start && !end) return "—";
-  return `${formatDate(start)} – ${formatDate(end)}`;
-}
-
-export default async function AdsTrackerPage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
-  const { month: monthParam } = await searchParams;
-  const month = Array.isArray(monthParam) ? monthParam[0] : monthParam;
+export default async function AdsPage({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   const tenant = await getCurrentTenant();
-  const campaigns = tenant ? await getCampaigns(tenant.slug) : [];
-  const summary = summarize(campaigns);
-  const tenantMeta = tenant ? await getTenant(tenant.slug) : null;
-  const currency = tenantMeta?.currency ?? "NGN";
-  const adAccounts = tenant ? await listAdAccountsForTenant(tenant.slug) : [];
-  const hasRealAccounts = adAccounts.length > 0;
+  if (!tenant) return null;
+
+  // ?month= is the old link format; it still works. periodRange() validates.
+  const period = one(sp.period) ?? one(sp.month) ?? "last7";
+  const d = await getAdsDashboard(tenant.slug, { period, accountId: one(sp.account) ?? null });
+  const canEdit = tenant.role === "owner" || tenant.role === "admin";
+  const hasAccounts = d.accounts.length > 0;
+  const metaAccounts = d.accounts.filter((a) => a.platform === "meta" && a.status === "active");
 
   return (
-    <div className="p-4 md:p-8 max-w-[1200px] space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Ads</h1>
-          <p className="text-text-secondary text-sm mt-0.5">
-            {hasRealAccounts
-              ? "Real spend, blended ROAS, and creative critique in one place."
-              : "Connect Meta or TikTok to see real spend and ROAS — or paste a creative below for a critique right now."}
-          </p>
-        </div>
-      </div>
-
-      {!hasRealAccounts && (
-        <div className="rounded-2xl border border-primary-500/20 bg-primary-50 p-4 flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-sm text-foreground">
-            No ad account connected yet. Connect Meta or TikTok to replace manual entry with real spend, real ROAS, and automated alerts.
-          </p>
-          <Link href="/settings/integrations" className="shrink-0 inline-flex items-center h-9 px-4 rounded-lg bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors">
-            Connect an ad account
-          </Link>
-        </div>
-      )}
-
-      {tenant && hasRealAccounts && <MonthlySpendSection tenantSlug={tenant.slug} month={month} />}
-
-      {tenant && hasRealAccounts && <RealAdsSection tenantSlug={tenant.slug} />}
-
-      {tenant && <AdCritiquePanel tenantSlug={tenant.slug} />}
-
-      {/* Manual campaign tracker — legacy path, kept for tenants without a
-          real connection yet. Once a real ad account exists, RealAdsSection
-          above is the source of truth and this becomes pure history. */}
-      <section className="bg-card rounded-2xl border border-border/50 p-5">
-        <div className="flex items-start justify-between mb-4 gap-2 flex-wrap">
+    <AdsUiProvider canEdit={canEdit} currency={d.currency} initialTab={hasAccounts ? "creatives" : "critic"}>
+      <div className="p-4 md:p-8 max-w-[1200px] space-y-5">
+        <header className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="text-sm font-semibold text-foreground">
-              Manual campaign tracker
-            </h2>
-            <p className="text-xs text-text-muted mt-1">
-              Log spend + revenue by hand while we wait on Meta / TikTok data
-              connectors.
+            <h1 className="text-2xl font-bold text-foreground">Ads</h1>
+            <p className="text-text-secondary text-sm mt-0.5">
+              {hasAccounts ? `${d.period.label} · ${fmt(d.period.from)} to ${fmt(d.period.to)}` : "Run and improve your Meta ads from one page."}
             </p>
           </div>
-          <AddCampaignButton />
-        </div>
+          {hasAccounts && (
+            <Toolbar
+              period={d.period.key}
+              months={[...d.monthly.map((m) => m.month)].reverse()}
+              accounts={d.accounts.map((a) => ({ id: a.id, name: `${a.accountName ?? a.externalAccountId}${a.platform === "tiktok" ? " (TikTok)" : ""}`, platform: a.platform }))}
+              accountId={d.selectedAccountId}
+              canLaunch={metaAccounts.length > 0}
+            />
+          )}
+        </header>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <MiniStat
-            label="Total spend"
-            value={formatCurrency(summary.totalSpend, currency)}
-          />
-          <MiniStat
-            label="Total revenue"
-            value={formatCurrency(summary.totalRevenue, currency)}
-            tone="green"
-          />
-          <MiniStat
-            label="ROAS"
-            value={`${summary.overallRoas}x`}
-            tone="primary"
-          />
-          <MiniStat
-            label="Conversions"
-            value={summary.totalConversions.toString()}
-            tone="green"
-          />
-        </div>
-
-        {campaigns.length === 0 ? (
-          <EmptyState
-            compact
-            icon={Megaphone}
-            title="No campaigns logged yet"
-            description="Optional. Log campaigns here to see return on ad spend across them in one place, or connect your Meta or TikTok ad account and skip typing them in."
-            action={{ label: "Connect an ad account", href: "/settings/integrations" }}
-          />
+        {!hasAccounts ? (
+          <section className="rounded-2xl border border-border/50 bg-card p-8 text-center">
+            <span className="mx-auto grid size-12 place-items-center rounded-full bg-primary-50 text-primary-500">
+              <Megaphone className="size-5" />
+            </span>
+            <h2 className="mt-3 text-lg font-semibold text-foreground">Connect Meta to run ads from here</h2>
+            <p className="mx-auto mt-1 max-w-md text-sm text-text-secondary">
+              See real spend and results, get a short list of what to do each day, and launch or pause ads without opening Ads Manager.
+            </p>
+            <Link href="/settings/integrations" className="mt-4 inline-flex h-10 items-center rounded-full bg-primary-500 px-6 text-sm font-medium text-white hover:bg-primary-600">
+              Connect an ad account
+            </Link>
+          </section>
         ) : (
-          <div className="overflow-x-auto -mx-5 md:mx-0">
-            <div className="rounded-xl border border-border/50 overflow-hidden min-w-[720px] md:min-w-0">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border/50 bg-sidebar/40">
-                    <th className="text-left px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Campaign</th>
-                    <th className="text-left px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Platform</th>
-                    <th className="text-left px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Status</th>
-                    <th className="text-right px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Spend</th>
-                    <th className="text-right px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-primary-500">ROAS</th>
-                    <th className="text-left px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Period</th>
-                    <th className="w-8 px-2 py-2" aria-label="Actions"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {campaigns.map((c) => (
-                    <tr key={c.id} className="border-b border-border/30 last:border-0 hover:bg-card-hover transition-colors">
-                      <td className="px-4 py-3 text-sm text-foreground font-medium">{c.name}</td>
-                      <td className="px-4 py-3 text-sm text-text-secondary">{CAMPAIGN_PLATFORM_LABELS[c.platform]}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant={statusBadge[c.status].variant}>
-                          {CAMPAIGN_STATUS_LABELS[c.status]}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-foreground text-right">
-                        {c.spend > 0 ? formatCurrency(c.spend, currency) : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {c.roas > 0 ? (
-                          <span
-                            className={`text-sm font-bold ${
-                              c.roas >= 5
-                                ? "text-status-green"
-                                : c.roas >= 2
-                                  ? "text-status-yellow"
-                                  : "text-status-red"
-                            }`}
-                          >
-                            {c.roas.toFixed(1)}x
-                          </span>
-                        ) : (
-                          <span className="text-text-muted text-sm">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-text-muted">{formatPeriod(c.startDate, c.endDate)}</td>
-                      <td className="px-2 py-3 text-right">
-                        <DeleteCampaignButton campaignId={c.id} campaignName={c.name} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <>
+            <SetupStrip items={d.setup} />
+            <Moves
+              insights={d.insights}
+              period={d.period.key}
+              accountId={d.selectedAccountId}
+              hasAccounts={hasAccounts}
+              budgets={Object.fromEntries(d.campaigns.filter((c) => c.budgetAmount).map((c) => [c.externalId, { amount: c.budgetAmount as number, mode: c.budgetMode }]))}
+            />
+            <KpiTiles
+              kpis={d.kpis}
+              deltas={d.deltas}
+              currency={d.currency}
+              resultKind={d.mainResultKind}
+              mixed={d.mixedResults}
+              targetCost={d.business.targetCost}
+              hasPixel={d.hasPixel}
+            />
+            <Trend daily={d.daily} monthly={d.monthly} currency={d.currency} resultLabel={RESULT_LABEL[d.mainResultKind].many} periodLabel={d.period.label} />
+            <CampaignsTable
+              campaigns={d.campaigns}
+              currency={d.currency}
+              targetCost={d.business.targetCost}
+              accountExternalIds={Object.fromEntries(d.accounts.map((a) => [a.id, a.externalAccountId]))}
+            />
+          </>
         )}
-      </section>
-    </div>
+
+        <MoreTabs
+          hasAccounts={hasAccounts}
+          campaigns={d.campaigns}
+          currency={d.currency}
+          rules={d.rules}
+          accounts={d.accounts}
+          profile={d.profile}
+          business={d.business}
+          hasOrders={d.hasOrders}
+          changes={d.changes}
+          critic={<AdCritiquePanel tenantSlug={tenant.slug} />}
+          competitors={<CompetitorsSection tenantSlug={tenant.slug} />}
+          guardrailsPanel={hasAccounts ? <BudgetRulesPanel tenantSlug={tenant.slug} accounts={d.accounts} initialRules={d.rules} /> : null}
+        />
+
+        {metaAccounts.length > 0 && (
+          <NewAdWizard
+            accounts={metaAccounts.map((a) => ({ id: a.id, name: a.accountName ?? a.externalAccountId, hasPixel: !!a.metaPixelId, externalId: a.externalAccountId }))}
+            profile={d.profile}
+            targetCost={d.business.targetCost}
+            currency={d.currency}
+            pageName={tenant.name}
+          />
+        )}
+      </div>
+    </AdsUiProvider>
   );
 }
 
-function MiniStat({
-  label,
-  value,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "green" | "primary";
-}) {
-  const valueColor =
-    tone === "green"
-      ? "text-status-green"
-      : tone === "primary"
-        ? "text-primary-500"
-        : "text-foreground";
-  return (
-    <div className="rounded-xl p-3 border border-border/50 bg-sidebar/30">
-      <p className="text-text-secondary text-[11px] uppercase tracking-wide">{label}</p>
-      <p className={`text-lg font-bold mt-0.5 ${valueColor}`}>{value}</p>
-    </div>
-  );
+function fmt(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }

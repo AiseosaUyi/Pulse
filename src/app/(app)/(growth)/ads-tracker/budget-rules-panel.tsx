@@ -96,7 +96,7 @@ export function BudgetRulesPanel({
         <div>
           <h2 className="text-sm font-semibold text-foreground">Budget guardrail rules</h2>
           <p className="text-xs text-text-muted mt-1">
-            A metric must hold past its threshold for every day in the hold window before a rule acts — one bad day never fires it.
+            A metric must hold past its threshold for every day in the hold window before a rule acts. One bad day never fires it.
           </p>
         </div>
         <Button size="sm" variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)}>
