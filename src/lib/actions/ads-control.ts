@@ -371,7 +371,7 @@ export async function getLaunchReadinessAction(adAccountId: string): Promise<Res
     const r = await getMetaAccountReadiness(conn, account.external_account_id);
     const act = account.external_account_id.replace(/^act_/, "");
     const blockers: LaunchReadiness["blockers"] = [];
-    if (r.tasks.length > 0 && !r.canCreate) {
+    if (r.permissionDenied || (r.tasks.length > 0 && !r.canCreate)) {
       blockers.push({
         title: "Your Meta login can only view this ad account",
         fix: "In Meta Business settings, open Ad accounts, pick this account, then People. Give yourself Full control (or Manage campaigns). If you can't change it, ask whoever has full control there.",
