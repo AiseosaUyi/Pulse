@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/Toaster";
 import { createAdImageUpload, getLaunchReadinessAction, launchAdAction, type LaunchReadiness, previewLaunchAction, turnOnLaunchAction, writeAdCopyAction } from "@/lib/actions/ads-control";
-import { CTA_LABEL, CTA_OPTIONS, GOAL_INFO, HEADLINE_MAX, LAUNCH_GOALS, PRIMARY_TEXT_VISIBLE, suggestedDailyBudget, type LaunchGoal } from "@/lib/ads/launch-plan";
+import { CTA_LABEL, CTA_OPTIONS, GOAL_INFO, HEADLINE_MAX, LAUNCH_GOALS, MIN_DAILY_BUDGET, PRIMARY_TEXT_VISIBLE, suggestedDailyBudget, type CtaOption, type LaunchGoal } from "@/lib/ads/launch-plan";
 import { money } from "@/lib/ads/metrics";
 import type { AdCopyOption } from "@/lib/ai/ads-coach";
 import type { AdsProfile } from "@/lib/ads/profile";
@@ -51,7 +51,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const [primaryText, setPrimaryText] = useState(prefill.primaryText ?? "");
   const [headline, setHeadline] = useState(prefill.headline ?? "");
   const [description, setDescription] = useState("");
-  const [cta, setCta] = useState<(typeof CTA_OPTIONS)[number]>("ORDER_NOW");
+  const [cta, setCta] = useState<CtaOption>("SHOP_NOW");
   const [link, setLink] = useState(profile.defaultLandingUrl ?? "");
   const [image, setImage] = useState<{ key: string; preview: string } | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -93,13 +93,12 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const checks = [
     { ok: !!image, label: "Has an image" },
     { ok: primaryText.length > 0 && firstLine.length <= PRIMARY_TEXT_VISIBLE, label: `First line fits before "See more" (${firstLine.length}/${PRIMARY_TEXT_VISIBLE})`, soft: primaryText.length > 0 },
-    { ok: headline.length > 0 && headline.length <= HEADLINE_MAX, label: `Headline is short (${headline.length}/${HEADLINE_MAX})` },
     { ok: goal === "messages" || /^https:\/\//.test(link), label: "Link starts with https://" },
   ];
   const stepValid = [
     !!account && !(GOAL_INFO[goal].needsPixel && !account.hasPixel) && !blocked,
     checks.every((c) => c.ok || ("soft" in c && c.soft)),
-    budget >= 1000 && ageMin <= ageMax,
+    budget >= MIN_DAILY_BUDGET && ageMin <= ageMax,
     !blocked,
   ];
   const weekly = targetCost ? Math.round((budget * 7) / targetCost) : null;
@@ -247,7 +246,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               <div className="grid gap-2 sm:grid-cols-2">
                 {LAUNCH_GOALS.map((g) => {
                   const info = GOAL_INFO[g];
-                  const blocked = info.needsPixel && !account?.hasPixel;
+                  const blocked = !!info.soon || (info.needsPixel && !account?.hasPixel);
                   return (
                     <button
                       key={g}
@@ -257,7 +256,11 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
                     >
                       <p className="text-sm font-semibold text-foreground">{info.label}</p>
                       <p className="text-xs text-text-secondary mt-0.5">{info.line}</p>
-                      {blocked && <p className="text-[11px] text-status-red mt-1">Connect the pixel in Setup to use this.</p>}
+                      {info.soon ? (
+                        <p className="text-[11px] text-text-muted mt-1">Soon. Make WhatsApp ads in Meta Ads Manager for now.</p>
+                      ) : (
+                        blocked && <p className="text-[11px] text-status-red mt-1">Connect the pixel in Setup to use this.</p>
+                      )}
                     </button>
                   );
                 })}
@@ -324,8 +327,9 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="text-xs font-medium text-foreground">Headline</span>
+                  <span className="text-xs font-medium text-foreground">Headline (preview only)</span>
                   <input value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={HEADLINE_MAX * 2} className={inputCls} />
+                  <span className="text-[11px] text-text-muted">Meta shows your link&apos;s page title here. Pulse can&apos;t set it yet.</span>
                 </label>
                 {goal !== "messages" && (
                   <label className="block">
@@ -370,10 +374,10 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
                   <input type="number" min={18} max={65} value={ageMax} onChange={(e) => setAgeMax(Number(e.target.value))} className={inputCls} />
                 </label>
               </div>
-              <p className="text-xs text-text-muted">Advantage+ audience is on: Meta treats these as a starting point and finds more people like your buyers. Ads run on Facebook and Instagram only, never Audience Network, which brings accidental clicks.</p>
+              <p className="text-xs text-text-muted">{ageMax === 65 ? "Advantage+ audience is on: Meta treats these as a starting point and finds more people like your buyers." : "Meta shows the ad only to these ages. Set the top age to 65 to let Advantage+ audience find more people like your buyers."} Ads run on Facebook and Instagram only, never Audience Network, which brings accidental clicks.</p>
               <label className="block">
                 <span className="text-xs font-medium text-foreground">Daily budget ({currency})</span>
-                <input type="number" min={1000} step={500} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className={inputCls} />
+                <input type="number" min={MIN_DAILY_BUDGET} step={500} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className={inputCls} />
                 <span className="mt-1 block text-[11px] text-text-muted">
                   {weekly != null
                     ? `At your ${money(targetCost ?? 0, currency)} target this buys about ${weekly} results a week. Meta learns best with 2 or more a day.`
@@ -398,7 +402,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
                 <dd className="text-foreground">{cities || "All of Nigeria"}</dd>
                 <dt className="text-text-muted">Who</dt>
                 <dd className="text-foreground">
-                  Age {ageMin} to {ageMax}, Advantage+ on
+                  Age {ageMin} to {ageMax}, Advantage+ {ageMax === 65 ? "on" : "off"}
                 </dd>
                 <dt className="text-text-muted">Budget</dt>
                 <dd className="text-foreground">
