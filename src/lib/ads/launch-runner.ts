@@ -28,7 +28,8 @@ export type LaunchResult = { ok: true; steps: LaunchSteps } | { ok: false; error
 
 function friendly(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/permission|not authorized|access/i.test(msg)) return "Meta refused: the connected login can't create ads on this account. Reconnect with an admin login.";
+  if (/Permissions error|not authorized|\(#200\)|code: 200/i.test(msg))
+    return `Meta refused for permissions: the connected Meta login can read this ad account but not create ads on it. Reconnect Meta with ads management permission, as an admin or advertiser on the account. (${msg.replace(/^Composio tool \S+ failed: /, "")})`;
   if (/whatsapp/i.test(msg)) return "Meta refused the WhatsApp setup. Link a WhatsApp number to the Facebook Page first.";
   if (/Meta saved a budget/.test(msg)) return `${msg}. The campaign is paused and nothing was spent. Tell the Pulse team so they can fix the budget format.`;
   if (/pixel/i.test(msg)) return "Meta refused the pixel. Check the pixel id in Setup.";
