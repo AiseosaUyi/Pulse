@@ -77,8 +77,8 @@ export function CampaignsTable({
       return n;
     });
 
-  const th = "px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted";
-  const td = "px-3 py-3 text-sm tabular-nums";
+  const th = "px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted whitespace-nowrap";
+  const td = "px-2.5 py-3 text-sm tabular-nums whitespace-nowrap";
 
   return (
     <section className="bg-card rounded-2xl border border-border/50 p-5" aria-label="Campaigns">
@@ -132,7 +132,7 @@ export function CampaignsTable({
                   <th className={`text-right ${th}`}>Results</th>
                   <th className={`text-right ${th}`}>Cost each</th>
                   <th className={`text-right ${th}`}>Click rate</th>
-                  <th className={`text-right ${th}`} title="Average times one person saw an ad per day">
+                  <th className={`hidden 2xl:table-cell text-right ${th}`} title="Average times one person saw an ad per day">
                     Freq.
                   </th>
                 </tr>
@@ -151,7 +151,7 @@ export function CampaignsTable({
                         <td className="pl-3">
                           <ChevronRight className={`size-4 text-text-muted transition-transform ${isOpen ? "rotate-90" : ""}`} />
                         </td>
-                        <td className="px-3 py-3 max-w-[300px]">
+                        <td className="px-2.5 py-3 max-w-[220px] 2xl:max-w-[300px]">
                           <div className="flex items-center gap-2">
                             <Health health={c.health} active={c.status === "active"} spend={c.cur.spend} />
                             <span className="truncate text-sm font-medium text-foreground" title={c.name}>
@@ -203,7 +203,7 @@ export function CampaignsTable({
                           )}
                         </td>
                         <td className={`${td} text-right text-text-secondary`}>{c.cur.linkCtr != null ? pct(c.cur.linkCtr, 2) : "-"}</td>
-                        <td className={`${td} text-right text-text-secondary`}>{c.cur.frequency != null ? c.cur.frequency.toFixed(1) : "-"}</td>
+                        <td className={`hidden 2xl:table-cell ${td} text-right text-text-secondary`}>{c.cur.frequency != null ? c.cur.frequency.toFixed(1) : "-"}</td>
                       </tr>
                       {isOpen && (
                         <tr className="border-b border-border/30 bg-sidebar/20">
