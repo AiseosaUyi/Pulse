@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronDown, Info, Lightbulb, Loader2, Plus, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, BookOpen, ChevronDown, Info, Lightbulb, Loader2, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAdsSummaryAction } from "@/lib/actions/ads-control";
 import type { AdsSummary } from "@/lib/ai/ads-coach";
@@ -33,7 +33,7 @@ export function Toolbar({
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, start] = useTransition();
-  const { openWizard, canEdit } = useAdsUi();
+  const { openWizard, canEdit, setHelpOpen } = useAdsUi();
 
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params.toString());
@@ -76,6 +76,9 @@ export function Toolbar({
         <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 size-4 text-text-muted" />
       </div>
       {pending && <Loader2 className="size-4 animate-spin text-text-muted" aria-label="Loading" />}
+      <Button size="sm" variant="ghost" onClick={() => setHelpOpen(true)} aria-label="How this page works">
+        <BookOpen /> Help
+      </Button>
       {canLaunch && (
         <Button size="sm" onClick={() => openWizard()} disabled={!canEdit} title={canEdit ? undefined : "Only owners or admins can launch ads"}>
           <Plus /> New ad
@@ -91,36 +94,25 @@ export function SetupStrip({ items }: { items: SetupItem[] }) {
   const { openTab } = useAdsUi();
   const [hidden, setHidden] = useState(false);
   if (items.length === 0 || hidden) return null;
-  const shown = items.slice(0, 3);
   return (
-    <section className="rounded-2xl border border-border/50 border-l-4 border-l-status-yellow bg-card p-4" aria-label="Finish setup">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <p className="text-sm font-semibold text-foreground">
-          Finish setup <span className="font-normal text-text-secondary">· {items.length} left, each takes about a minute</span>
-        </p>
-        <button onClick={() => setHidden(true)} className="p-1 rounded-md text-text-muted hover:text-foreground" aria-label="Hide setup for now">
-          <X className="size-4" />
-        </button>
-      </div>
-      <ul className="divide-y divide-primary-500/10">
-        {shown.map((s) => (
-          <li key={s.id} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">{s.title}</p>
-              <p className="text-xs text-text-secondary">{s.why}</p>
-            </div>
-            {s.href ? (
-              <Button asChild size="xs" variant="outline">
-                <Link href={s.href}>{s.action}</Link>
-              </Button>
-            ) : (
-              <Button size="xs" variant="outline" onClick={() => (s.id === "guardrail" ? openTab("guardrails") : openTab("setup", s.id))}>
-                {s.action}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+    <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/50 border-l-4 border-l-status-yellow bg-card px-4 py-2.5" aria-label="Finish setup">
+      <p className="mr-1 text-sm font-semibold text-foreground">
+        Finish setup <span className="font-normal text-text-secondary">· {items.length} left, about a minute each</span>
+      </p>
+      {items.map((s) =>
+        s.href ? (
+          <Button key={s.id} asChild size="xs" variant="outline" title={s.why}>
+            <Link href={s.href}>{s.title}</Link>
+          </Button>
+        ) : (
+          <Button key={s.id} size="xs" variant="outline" title={s.why} onClick={() => (s.id === "guardrail" ? openTab("guardrails") : openTab("setup", s.id))}>
+            {s.title}
+          </Button>
+        )
+      )}
+      <button onClick={() => setHidden(true)} className="ml-auto p-1 rounded-md text-text-muted hover:text-foreground" aria-label="Hide setup for now">
+        <X className="size-4" />
+      </button>
     </section>
   );
 }

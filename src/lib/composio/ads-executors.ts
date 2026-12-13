@@ -227,10 +227,19 @@ interface RawCreative {
   name?: string;
   object_story_spec?: {
     link_data?: { message?: string; name?: string; call_to_action?: { type?: string }; link?: string; image_hash?: string };
-    video_data?: { message?: string; call_to_action?: { type?: string }; video_id?: string; image_url?: string };
+    video_data?: { message?: string; title?: string; call_to_action?: { type?: string }; video_id?: string; image_url?: string };
+    page_id?: string;
   };
   image_url?: string;
   video_id?: string;
+  // Ads made from an existing post (UGC, boosted posts) or with several
+  // texts keep their copy here, not in object_story_spec.
+  body?: string;
+  title?: string;
+  thumbnail_url?: string;
+  call_to_action_type?: string;
+  effective_object_story_id?: string;
+  asset_feed_spec?: { bodies?: Array<{ text?: string }>; titles?: Array<{ text?: string }> };
 }
 
 export async function listMetaAdCreatives(
@@ -239,7 +248,7 @@ export async function listMetaAdCreatives(
 ): Promise<NormalizedCreative[]> {
   const data = (await exec("METAADS_LIST_AD_CREATIVES", conn, {
     ad_account_id: adAccountId,
-    fields: "id,name,object_story_spec,image_url,video_id",
+    fields: "id,name,object_story_spec,image_url,video_id,body,title,thumbnail_url,call_to_action_type,effective_object_story_id,asset_feed_spec",
   })) as { data?: RawCreative[] };
 
   return (data.data ?? []).map((r) => {
@@ -248,10 +257,10 @@ export async function listMetaAdCreatives(
     return {
       externalId: r.id,
       name: r.name ?? null,
-      headline: link?.name ?? null,
-      body: link?.message ?? video?.message ?? null,
-      cta: link?.call_to_action?.type ?? video?.call_to_action?.type ?? null,
-      imageUrl: r.image_url ?? video?.image_url ?? null,
+      headline: link?.name ?? video?.title ?? r.title ?? r.asset_feed_spec?.titles?.[0]?.text ?? null,
+      body: link?.message ?? video?.message ?? r.body ?? r.asset_feed_spec?.bodies?.[0]?.text ?? null,
+      cta: link?.call_to_action?.type ?? video?.call_to_action?.type ?? r.call_to_action_type ?? null,
+      imageUrl: r.image_url ?? video?.image_url ?? r.thumbnail_url ?? null,
       videoUrl: r.video_id ?? video?.video_id ?? null,
       landingUrl: link?.link ?? null,
       raw: r as unknown as Record<string, unknown>,
@@ -602,6 +611,49 @@ export async function createMetaAd(
     creative: { creative_id: input.creativeId },
   });
   return pickId(data);
+}
+
+export interface MetaAccountReadiness {
+  /** What this login may do on the account: MANAGE, ADVERTISE, ANALYZE... */
+  tasks: string[];
+  canCreate: boolean;
+  /** 1 = active. Anything else means Meta will refuse to run ads. */
+  accountStatus: number | null;
+  hasPaymentMethod: boolean | null;
+  disableReason: number | null;
+}
+
+/** One cheap read that tells us whether a launch can work before we try. */
+export async function getMetaAccountReadiness(conn: ResolvedConnection, accountId: string): Promise<MetaAccountReadiness> {
+  const data = (await exec("METAADS_GET_OBJECT", conn, {
+    object_id: actId(accountId),
+    fields: "user_tasks,account_status,disable_reason,funding_source,funding_source_details",
+  })) as {
+    user_tasks?: string[];
+    account_status?: number | string;
+    disable_reason?: number | string;
+    funding_source?: string | null;
+    funding_source_details?: { id?: string } | null;
+  };
+  const tasks = Array.isArray(data.user_tasks) ? data.user_tasks.map(String) : [];
+  const funding = data.funding_source ?? data.funding_source_details?.id ?? null;
+  return {
+    tasks,
+    canCreate: tasks.includes("MANAGE") || tasks.includes("ADVERTISE"),
+    accountStatus: data.account_status != null ? Number(data.account_status) : null,
+    hasPaymentMethod: "funding_source" in data || "funding_source_details" in data ? Boolean(funding) : null,
+    disableReason: data.disable_reason != null ? Number(data.disable_reason) : null,
+  };
+}
+
+/** Name of a Facebook Page by id (for Pages found in past ads). */
+export async function getMetaPageName(conn: ResolvedConnection, pageId: string): Promise<string | null> {
+  try {
+    const data = (await exec("METAADS_GET_OBJECT", conn, { object_id: pageId, fields: "name" })) as { name?: string };
+    return data.name ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** An iframe snippet Meta renders for an existing ad. */

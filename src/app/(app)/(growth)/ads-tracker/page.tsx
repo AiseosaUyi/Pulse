@@ -18,6 +18,7 @@ import { MoreTabs } from "./more-tabs";
 import { NewAdWizard } from "./new-ad-wizard";
 import { KpiTiles, Moves, SetupStrip, Toolbar } from "./overview";
 import { CompetitorsSection } from "./sections";
+import { HelpPanel } from "./help-panel";
 import { Trend } from "./trend";
 
 type SP = Promise<{ period?: string | string[]; month?: string | string[]; account?: string | string[] }>;
@@ -113,6 +114,7 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
           guardrailsPanel={hasAccounts ? <BudgetRulesPanel tenantSlug={tenant.slug} accounts={d.accounts} initialRules={d.rules} /> : null}
         />
 
+        <HelpPanel targetCost={d.business.targetCost} currency={d.currency} />
         {metaAccounts.length > 0 && (
           <NewAdWizard
             accounts={metaAccounts.map((a) => ({ id: a.id, name: a.accountName ?? a.externalAccountId, hasPixel: !!a.metaPixelId, externalId: a.externalAccountId }))}

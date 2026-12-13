@@ -49,7 +49,8 @@ export function MoreTabs({
   competitors: React.ReactNode;
   guardrailsPanel: React.ReactNode;
 }) {
-  const { tab, openTab } = useAdsUi();
+  const { tab, openTab, critic: criticPrefill } = useAdsUi();
+  const criticNonce = criticPrefill?.nonce;
   return (
     <section id="ads-more" className="bg-card rounded-2xl border border-border/50 scroll-mt-4" aria-label="More">
       <div className="flex gap-1 overflow-x-auto border-b border-border/50 px-3 pt-2" role="tablist">
@@ -73,7 +74,7 @@ export function MoreTabs({
             {guardrailsPanel}
           </div>
         )}
-        {tab === "critic" && critic}
+        {tab === "critic" && <div key={criticNonce ?? 0}>{critic}</div>}
         {tab === "competitors" && competitors}
         {tab === "setup" && (
           <SetupTab
@@ -94,7 +95,7 @@ export function MoreTabs({
 // ─── Creatives ───────────────────────────────────────────────────────
 
 function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency: string }) {
-  const { openWizard } = useAdsUi();
+  const { openWizard, openCritic } = useAdsUi();
   const ads = campaigns
     .flatMap((c) => c.adSets.flatMap((s) => s.ads.map((a) => ({ ...a, campaign: c.name, kind: c.resultKind }))))
     .filter((a) => a.cur.spend > 0)
@@ -103,7 +104,16 @@ function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency
       const cb = b.cur.costPerResult ?? Number.POSITIVE_INFINITY;
       return ca - cb || (b.cur.linkCtr ?? 0) - (a.cur.linkCtr ?? 0);
     });
-  if (ads.length === 0) return <p className="text-sm text-text-muted">No ads spent money in this period. Pick a longer period above to see past winners.</p>;
+  if (ads.length === 0)
+    return (
+      <p className="text-sm text-text-muted">
+        No ads spent money in this period.{" "}
+        <a href="?period=last30" className="font-medium text-primary-500 hover:underline">
+          Show the last 30 days
+        </a>{" "}
+        to see past winners.
+      </p>
+    );
   return (
     <div>
       <p className="text-xs text-text-muted mb-3">Best first: lowest cost per result, then highest click rate. Copy what works into a new ad.</p>
@@ -127,13 +137,18 @@ function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency
                 {money(a.cur.spend, currency)} · {count(a.cur.results)} {RESULT_LABEL[a.kind].many}
                 {a.cur.costPerResult != null && ` · ${money(a.cur.costPerResult, currency)} each`} · CTR {a.cur.linkCtr != null ? pct(a.cur.linkCtr, 2) : "-"}
               </p>
-              <div className="mt-auto pt-2">
+              <div className="mt-auto flex items-center gap-4 pt-2">
                 <button
                   onClick={() => openWizard({ primaryText: a.body ?? "", headline: a.headline ?? "", brief: `A new version of the ad "${a.headline || a.name}" with a different first line.` })}
                   className="text-xs font-medium text-primary-500 hover:underline"
                 >
                   Make a variant
                 </button>
+                {a.body && (
+                  <button onClick={() => openCritic({ primaryText: a.body ?? "", headline: a.headline ?? "" })} className="text-xs font-medium text-text-secondary hover:text-foreground">
+                    Critique it
+                  </button>
+                )}
               </div>
             </div>
           </li>

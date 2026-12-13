@@ -454,15 +454,15 @@ export async function getAdsDashboard(
     setup.push({ id: "connect", title: "Connect your Meta ad account", why: "See spend, get daily moves and launch ads from here.", action: "Connect", href: "/settings/integrations" });
   } else {
     if (!hasPixel && accounts.some((a) => a.platform === "meta"))
-      setup.push({ id: "tracking", title: "Track sales from your ads", why: "Without the Meta pixel, Meta can only find clickers, not buyers.", action: "Set up" });
+      setup.push({ id: "tracking", title: "Track sales (Meta pixel)", why: "Without the Meta pixel, Meta can only find clickers, not buyers.", action: "Set up" });
     if (!business.targetCost)
-      setup.push({ id: "target", title: "Tell Pulse what a customer is worth", why: "Your target cost per sale lets Pulse say what is working.", action: "Set it" });
+      setup.push({ id: "target", title: "Set your target cost", why: "Your target cost per sale lets Pulse say what is working.", action: "Set it" });
     if (!hasOrders && !profile.averageOrderValue)
-      setup.push({ id: "orders", title: "Add your average order value", why: "Pulse has no orders for you, so it can't work out your return on ad spend.", action: "Add it" });
+      setup.push({ id: "orders", title: "Add average order value", why: "Pulse has no orders for you, so it can't work out your return on ad spend.", action: "Add it" });
     if (!profile.defaultPageId)
-      setup.push({ id: "page", title: "Pick the Facebook Page your ads run from", why: "Needed before you can launch an ad from Pulse.", action: "Pick" });
+      setup.push({ id: "page", title: "Pick your Facebook Page", why: "Needed before you can launch an ad from Pulse.", action: "Pick" });
     if (rules.length === 0)
-      setup.push({ id: "guardrail", title: "Add a spending guardrail", why: "Pulse pauses or alerts you when a campaign wastes money, even at night.", action: "Add one" });
+      setup.push({ id: "guardrail", title: "Add a spend guardrail", why: "Pulse pauses or alerts you when a campaign wastes money, even at night.", action: "Add one" });
   }
 
   return {

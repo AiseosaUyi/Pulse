@@ -17,7 +17,7 @@ import { requireUser, getCurrentTenant } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveConnectionById } from "@/lib/composio/resolve-alias";
 import { decryptToken } from "@/lib/integrations/platform-crypto";
-import { BudgetMismatchError, listMetaPages, setMetaObjectStatus, updateMetaCampaignBudget, verifyMetaCampaignBudget, getMetaAdPreview } from "@/lib/composio/ads-executors";
+import { BudgetMismatchError, getMetaAccountReadiness, getMetaPageName, listMetaPages, setMetaObjectStatus, updateMetaCampaignBudget, verifyMetaCampaignBudget, getMetaAdPreview } from "@/lib/composio/ads-executors";
 import { pauseTikTokCampaign, resumeTikTokCampaign, setTikTokAdGroupStatus } from "@/lib/integrations/tiktok-ads";
 import { canChangeLiveAds, checkBudgetChange } from "@/lib/ads/control-guards";
 import { adsProfileSchema, parseAdsProfile, type AdsProfile } from "@/lib/ads/profile";
@@ -308,9 +308,94 @@ export async function listAdPagesAction(adAccountId: string): Promise<Result<{ p
   try {
     const conn = await resolveConnectionById(account.connected_account_id ?? "");
     if (!conn) return { success: false, error: "The Meta connection is no longer active" };
-    return { success: true, pages: await listMetaPages(conn, account.external_account_id) };
+    let pages: Array<{ id: string; name: string }> = [];
+    try {
+      pages = await listMetaPages(conn, account.external_account_id);
+    } catch {
+      pages = [];
+    }
+    // Meta often lists no promotable Pages for a login that can still run ads
+    // from one. The Pages your past ads ran from are the next best answer.
+    if (pages.length === 0) {
+      const { data } = await createAdminClient()
+        .from("ad_creatives")
+        .select("raw")
+        .eq("tenant_slug", g.tenantSlug)
+        .limit(200);
+      const counts = new Map<string, number>();
+      for (const row of (data ?? []) as Array<{ raw: Record<string, unknown> | null }>) {
+        const id = pastPageId(row.raw);
+        if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+      const ids = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id).slice(0, 5);
+      pages = await Promise.all(ids.map(async (id) => ({ id, name: `${(await getMetaPageName(conn, id)) ?? `Page ${id}`} · used in ${counts.get(id)} past ads` })));
+    }
+    return { success: true, pages };
   } catch (err) {
     return { success: false, error: platformError(err) };
+  }
+}
+
+function pastPageId(raw: Record<string, unknown> | null): string | null {
+  if (!raw) return null;
+  const direct = raw.page_id ?? raw.actor_id;
+  if (typeof direct === "string" || typeof direct === "number") return String(direct);
+  const spec = raw.object_story_spec as { page_id?: string | number } | undefined;
+  if (spec?.page_id != null) return String(spec.page_id);
+  // "<pageId>_<postId>" for ads made from an existing post.
+  const story = raw.effective_object_story_id;
+  if (typeof story === "string" && story.includes("_")) return story.split("_")[0];
+  return null;
+}
+
+export interface LaunchReadiness {
+  ready: boolean;
+  /** Plain-language reasons a launch would fail, each with how to fix it. */
+  blockers: Array<{ title: string; fix: string; href?: string }>;
+}
+
+/**
+ * Asks Meta, before the founder fills in four steps, whether this login can
+ * create ads on the account at all. Unknown answers never block.
+ */
+export async function getLaunchReadinessAction(adAccountId: string): Promise<Result<{ readiness: LaunchReadiness }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, adAccountId);
+  if (!account || account.platform !== "meta") return { success: false, error: "Pick a Meta ad account first" };
+  try {
+    const conn = await resolveConnectionById(account.connected_account_id ?? "");
+    if (!conn) {
+      return { success: true, readiness: { ready: false, blockers: [{ title: "The Meta connection is no longer active", fix: "Reconnect Meta Ads in Settings, Integrations.", href: "/settings/integrations" }] } };
+    }
+    const r = await getMetaAccountReadiness(conn, account.external_account_id);
+    const act = account.external_account_id.replace(/^act_/, "");
+    const blockers: LaunchReadiness["blockers"] = [];
+    if (r.tasks.length > 0 && !r.canCreate) {
+      blockers.push({
+        title: "Your Meta login can only view this ad account",
+        fix: "In Meta Business settings, open Ad accounts, pick this account, then People. Give yourself Full control (or Manage campaigns). If you can't change it, ask whoever has full control there.",
+        href: `https://business.facebook.com/latest/settings/ad_accounts?selected_asset_id=${act}&selected_asset_type=ad-account`,
+      });
+    }
+    if (r.accountStatus != null && r.accountStatus !== 1) {
+      blockers.push({
+        title: "Meta has this ad account on hold",
+        fix: "Open Account quality in Meta to see why and request a review. Unpaid bills are the most common reason.",
+        href: "https://www.facebook.com/business-support-home",
+      });
+    }
+    if (r.hasPaymentMethod === false) {
+      blockers.push({
+        title: "No payment method on this ad account",
+        fix: "Add a card in Meta Billing and payments. Meta refuses new campaigns on an account it can't charge.",
+        href: `https://business.facebook.com/billing_hub/payment_settings?asset_id=${act}`,
+      });
+    }
+    return { success: true, readiness: { ready: blockers.length === 0, blockers } };
+  } catch {
+    // A failed check should never stop a launch that might work.
+    return { success: true, readiness: { ready: true, blockers: [] } };
   }
 }
 

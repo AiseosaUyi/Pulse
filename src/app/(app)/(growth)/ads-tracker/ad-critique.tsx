@@ -24,6 +24,7 @@ import {
   type AdObjective,
   type AdPlatform,
 } from "@/lib/ai/critique-ad";
+import { useAdsUi } from "./ads-ui";
 
 const PLATFORM_LABELS: Record<AdPlatform, string> = {
   meta_facebook: "Meta · Facebook",
@@ -71,10 +72,13 @@ const VERDICT_STYLES: Record<
 };
 
 export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
+  // Filled when "Critique" or "Why it works" sent an ad here. The panel is
+  // remounted on each send, so this only seeds the first render.
+  const { critic: prefill } = useAdsUi();
   const [platform, setPlatform] = useState<AdPlatform>("meta_facebook");
   const [objective, setObjective] = useState<AdObjective>("sales");
-  const [headline, setHeadline] = useState("");
-  const [primaryText, setPrimaryText] = useState("");
+  const [headline, setHeadline] = useState(prefill?.headline ?? (prefill?.primaryText ? prefill.primaryText.split(/[.!?\n]/)[0].slice(0, 40) : ""));
+  const [primaryText, setPrimaryText] = useState(prefill?.primaryText ?? "");
   const [cta, setCta] = useState("Learn more");
   const [audience, setAudience] = useState("");
   const [visual, setVisual] = useState("");
