@@ -68,7 +68,7 @@ export function HelpPanel({ targetCost, currency }: { targetCost: number | null;
         </ol>
 
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">What the numbers mean</h3>
+          <h3 className="text-xs font-semibold text-text-muted">What the numbers mean</h3>
           <dl className="mt-2 divide-y divide-border/40">
             {terms(playbook.win.singular).map(([t, d]) => (
               <div key={t} className="grid gap-1 py-2 sm:grid-cols-[160px_1fr]">
@@ -80,7 +80,7 @@ export function HelpPanel({ targetCost, currency }: { targetCost: number | null;
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">What good advertisers do</h3>
+          <h3 className="text-xs font-semibold text-text-muted">What good advertisers do</h3>
           <ul className="mt-2 space-y-2">
             {RULES.map(([t, d]) => (
               <li key={t}>

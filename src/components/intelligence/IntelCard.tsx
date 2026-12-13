@@ -108,7 +108,7 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
             <div className="text-base font-bold text-foreground">
               {formatNumber(card.metrics.views)}
             </div>
-            <div className="text-[11px] uppercase tracking-wide text-text-muted">
+            <div className="text-xs text-text-muted">
               Views
             </div>
           </div>
@@ -117,7 +117,7 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
           <div className="text-base font-bold text-foreground">
             {card.metrics.engagementRate}%
           </div>
-          <div className="text-[11px] uppercase tracking-wide text-text-muted">
+          <div className="text-xs text-text-muted">
             Engagement
           </div>
         </div>
@@ -126,7 +126,7 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
             <div className="text-base font-bold text-foreground">
               {formatNumber(card.metrics.shares)}
             </div>
-            <div className="text-[11px] uppercase tracking-wide text-text-muted">
+            <div className="text-xs text-text-muted">
               Shares
             </div>
           </div>
@@ -136,7 +136,7 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
             <div className="text-base font-bold text-status-green">
               {card.metrics.vsAverage}x
             </div>
-            <div className="text-[11px] uppercase tracking-wide text-text-muted">
+            <div className="text-xs text-text-muted">
               vs. avg
             </div>
           </div>
@@ -147,7 +147,7 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
       {card.aiRecommendation && (
         <div className="rounded-lg border border-border/50 bg-sidebar/60 p-3.5">
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+            <span className="text-xs font-semibold text-text-secondary">
               What it means for you
             </span>
             <Badge variant={urgencyBadge[card.aiRecommendation.urgency]}>

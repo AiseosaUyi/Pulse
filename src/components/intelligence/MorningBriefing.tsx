@@ -16,8 +16,8 @@ export function MorningBriefing({ items }: MorningBriefingProps) {
 
   return (
     <div className="mb-6 rounded-2xl border border-border/50 bg-card p-5">
-      <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-text-muted mb-3">
-        Today&apos;s Brief
+      <h2 className="text-sm font-semibold text-foreground mb-3">
+        Today&apos;s brief
       </h2>
       <ul className="space-y-2.5">
         {items.map((item) => (

@@ -6,6 +6,7 @@ import { count, money, pct } from "@/lib/ads/metrics";
 import type { CampaignRow } from "@/lib/services/ads-dashboard";
 import { CUSTOMER_KINDS, type InsightSeverity } from "@/lib/ads/insights";
 import { useAdControls, useAdsUi, type ControlTarget } from "./ads-ui";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 const DOT: Record<InsightSeverity | "ok" | "idle", { cls: string; label: string }> = {
   urgent: { cls: "bg-status-red", label: "Needs action" },
@@ -77,7 +78,7 @@ export function CampaignsTable({
       return n;
     });
 
-  const th = "px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted whitespace-nowrap";
+  const th = "px-2.5 py-2 text-[11px] font-semibold text-text-muted whitespace-nowrap";
   const td = "px-2.5 py-3 text-sm tabular-nums whitespace-nowrap";
 
   return (
@@ -87,25 +88,16 @@ export function CampaignsTable({
           <h2 className="text-sm font-semibold text-foreground">Campaigns</h2>
           <p className="text-xs text-text-muted mt-0.5">Tap a row to see its ad sets and ads. The dot shows health: red needs action, amber watch, green fine.</p>
         </div>
-        <div className="inline-flex rounded-full border border-border/60 p-0.5 text-xs" role="tablist" aria-label="Filter campaigns">
-          {(
-            [
-              ["spending", `With spend (${spending.length})`],
-              ["active", "On"],
-              ["all", `All (${campaigns.length})`],
-            ] as const
-          ).map(([k, l]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={filter === k}
-              onClick={() => setFilter(k)}
-              className={`rounded-full px-3 py-1 font-medium ${filter === k ? "bg-foreground text-background" : "text-text-secondary hover:text-foreground"}`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Filter campaigns"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { key: "spending", label: "With spend", count: spending.length },
+            { key: "active", label: "On" },
+            { key: "all", label: "All", count: campaigns.length },
+          ]}
+        />
       </div>
 
       {shown.length === 0 ? (

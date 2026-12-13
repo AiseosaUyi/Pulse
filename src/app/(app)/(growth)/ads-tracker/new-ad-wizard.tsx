@@ -309,7 +309,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, market,
                           }}
                           className="w-full rounded-lg border border-border p-2.5 text-left hover:border-primary-500 hover:bg-primary-50"
                         >
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-500">{o.angle}</p>
+                          <p className="text-xs font-semibold text-primary-500 first-letter:uppercase">{o.angle}</p>
                           <p className="text-xs text-foreground mt-0.5 line-clamp-2">{o.primaryText}</p>
                           <p className="text-xs font-medium text-foreground mt-0.5">{o.headline}</p>
                         </button>
@@ -444,7 +444,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, market,
 
         {/* Live preview */}
         <aside className="border-t md:border-t-0 md:border-l border-border/50 bg-sidebar/30 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-2">{preview ? "Meta preview" : "Preview"}</p>
+          <p className="text-[11px] font-semibold text-text-muted mb-2">{preview ? "Meta preview" : "Preview"}</p>
           {preview ? (
             <div className="overflow-hidden rounded-lg bg-white [&_iframe]:h-[460px] [&_iframe]:w-full" dangerouslySetInnerHTML={{ __html: sanitizePreview(preview) }} />
           ) : (

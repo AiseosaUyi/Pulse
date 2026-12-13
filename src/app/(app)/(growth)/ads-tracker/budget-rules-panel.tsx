@@ -7,6 +7,14 @@ import { createBudgetRuleAction, toggleBudgetRuleAction, deleteBudgetRuleAction 
 import type { AdAccountRecord, AdBudgetRuleRecord, BudgetRuleAction, BudgetRuleComparator, BudgetRuleMetric, BudgetRuleScope } from "@/lib/types/ads-platform";
 
 const METRICS: BudgetRuleMetric[] = ["cpa", "roas", "ctr", "frequency", "spend", "cpm"];
+const METRIC_LABEL: Record<BudgetRuleMetric, string> = {
+  cpa: "Cost per result",
+  roas: "Return on ad spend",
+  ctr: "Click rate",
+  frequency: "Frequency",
+  spend: "Spend",
+  cpm: "Cost per 1,000 views",
+};
 const COMPARATORS: Array<{ value: BudgetRuleComparator; label: string }> = [
   { value: "gt", label: "is greater than" },
   { value: "lt", label: "is less than" },
@@ -137,10 +145,10 @@ export function BudgetRulesPanel({
             </div>
             <div>
               <label className="text-xs text-text-muted">Metric</label>
-              <select value={metric} onChange={(e) => setMetric(e.target.value as BudgetRuleMetric)} className="mt-1 w-full h-9 rounded-lg border border-border bg-card px-2 text-sm text-foreground uppercase">
+              <select value={metric} onChange={(e) => setMetric(e.target.value as BudgetRuleMetric)} className="mt-1 w-full h-9 rounded-lg border border-border bg-card px-2 text-sm text-foreground">
                 {METRICS.map((m) => (
                   <option key={m} value={m}>
-                    {m}
+                    {METRIC_LABEL[m]}
                   </option>
                 ))}
               </select>
