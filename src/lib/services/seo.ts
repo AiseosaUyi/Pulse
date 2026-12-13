@@ -250,25 +250,25 @@ export function deriveSEOMetrics(keywords: KeywordRanking[]): SEOMetric[] {
 
   return [
     {
-      label: "Tracked Keywords",
+      label: "Tracked keywords",
       value: total.toString(),
       change: "—",
       direction: "stable",
     },
     {
-      label: "Avg. Position",
+      label: "Average position",
       value: fmt(avgPos),
       change: avgChange === 0 ? "—" : `${avgChange > 0 ? "↑" : "↓"}${Math.abs(avgChange).toFixed(1)}`,
       direction: avgChange > 0 ? "up" : avgChange < 0 ? "down" : "stable",
     },
     {
-      label: "Top 3 Keywords",
+      label: "In the top 3",
       value: top3.toString(),
       change: top3Change === 0 ? "—" : `${top3Change > 0 ? "+" : ""}${top3Change}`,
       direction: top3Change > 0 ? "up" : top3Change < 0 ? "down" : "stable",
     },
     {
-      label: "Top 10 Keywords",
+      label: "In the top 10",
       value: top10.toString(),
       change: "—",
       direction: "stable",

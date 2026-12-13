@@ -256,7 +256,7 @@ export function StandupTab({ initialReport, people, tenantSlug }: StandupTabProp
       {/* Raw WhatsApp Preview Accordion */}
       <details className="rounded-2xl border border-border bg-card">
         <summary className="p-4 text-xs font-bold text-text-muted cursor-pointer hover:text-foreground flex items-center justify-between">
-          <span>Preview Plain Text (WhatsApp Format)</span>
+          <span>Preview plain text (WhatsApp format)</span>
           <span className="text-[11px] font-normal">Click to expand</span>
         </summary>
         <div className="p-5 pt-0">

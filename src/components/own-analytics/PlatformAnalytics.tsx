@@ -214,7 +214,7 @@ export function InstagramAnalytics({ posts }: { posts: OwnPostMetric[] }) {
       {/* KPI row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard label="Posts tracked" value={String(igPosts.length)} />
-        <KpiCard label="Photos / Reels / Stories" value={`${photos.length} / ${reels.length} / ${stories.length}`} />
+        <KpiCard label="Photos, Reels and Stories" value={`${photos.length} / ${reels.length} / ${stories.length}`} />
         {totalImpressions > 0 && <KpiCard label="Total impressions" value={fmt(totalImpressions)} />}
         {totalReach > 0 && <KpiCard label="Total reach" value={fmt(totalReach)} />}
         {totalLikes > 0 && <KpiCard label="Total likes" value={fmt(totalLikes)} />}

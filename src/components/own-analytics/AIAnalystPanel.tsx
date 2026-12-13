@@ -101,7 +101,7 @@ export function AIAnalystPanel({ tenantSlug, platform, posts, initialReport }: P
       >
         <div className="flex items-center gap-2">
           <Sparkles size={15} className="text-primary-500" />
-          <span className="text-sm font-semibold text-foreground">AI Analyst</span>
+          <span className="text-sm font-semibold text-foreground">AI analyst</span>
           {report && (
             <span className="text-[10px] text-text-muted ml-1">
               · {new Date(report.generated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}

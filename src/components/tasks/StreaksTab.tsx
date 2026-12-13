@@ -78,7 +78,7 @@ export function StreaksTab({
         </div>
         <div className="flex items-center gap-1.5">
           <div className="w-3.5 h-3.5 rounded-xs bg-card border border-border" />
-          <span className="text-text-secondary">Skipped / Off</span>
+          <span className="text-text-secondary">Skipped or off</span>
         </div>
       </div>
 
@@ -291,7 +291,7 @@ export function StreaksTab({
                               onClick={() => setExcusingOccId(b.id)}
                               className="h-7 text-xs text-text-secondary hover:text-foreground"
                             >
-                              Excuse Miss
+                              Excuse miss
                             </Button>
                           )
                         )}

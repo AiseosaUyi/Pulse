@@ -153,7 +153,7 @@ export function TeamRosterSection({
         <div>
           <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
             <UserCheck size={18} className="text-primary-500" />
-            Outbound & Sales Team
+            Outbound and sales team
           </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             Team roster for assigning leads, action items, and tracking weekly performance scoreboard.
@@ -172,7 +172,7 @@ export function TeamRosterSection({
 
       {isAdding && (
         <div className="p-4 mb-4 rounded-xl border border-primary-500/20 bg-primary-500/5 space-y-3">
-          <p className="text-xs font-semibold text-foreground">New Team Member</p>
+          <p className="text-xs font-semibold text-foreground">New team member</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] text-text-muted">Name</label>
@@ -195,7 +195,7 @@ export function TeamRosterSection({
           </div>
           <div>
             <label className="text-[11px] text-text-muted flex items-center gap-1 mb-1">
-              <Target size={11} /> Weekly Scoreboard Targets
+              <Target size={11} /> Weekly scoreboard targets
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
@@ -326,7 +326,7 @@ export function TeamRosterSection({
 
                 {isEditing ? (
                   <div className="mt-2 p-2 rounded-lg bg-sidebar/50 border border-border/40 space-y-2">
-                    <p className="text-[11px] font-medium text-foreground">Edit Weekly Targets:</p>
+                    <p className="text-[11px] font-medium text-foreground">Edit weekly targets:</p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div>
                         <span className="text-[10px] text-text-muted">Events</span>

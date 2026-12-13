@@ -37,7 +37,7 @@ export function PlatformBreakdown({ platforms }: PlatformBreakdownProps) {
     return (
       <div className="bg-card rounded-xl p-6 border border-border/50">
         <h2 className="text-sm font-semibold text-foreground mb-4">
-          Platform Breakdown
+          Platform breakdown
         </h2>
         <div className="py-6">
           <p className="text-foreground text-sm font-medium">
@@ -51,7 +51,7 @@ export function PlatformBreakdown({ platforms }: PlatformBreakdownProps) {
           </p>
           <p className="text-text-muted text-xs mt-2 leading-relaxed">
             If you just want to fake it for a demo, visit Post History and use
-            <span className="font-medium text-foreground"> Log Post</span> —
+            <span className="font-medium text-foreground"> Log post</span> —
             the platform score and breakdown derive from posts you log.
           </p>
         </div>
@@ -62,7 +62,7 @@ export function PlatformBreakdown({ platforms }: PlatformBreakdownProps) {
   return (
     <div className="bg-card rounded-xl p-6 border border-border/50">
       <h2 className="text-sm font-semibold text-foreground mb-5">
-        Platform Breakdown
+        Platform breakdown
       </h2>
       <div className="flex flex-col gap-5">
         {connectedPlatforms.map((platform) => (

@@ -127,7 +127,7 @@ export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
     <section className="bg-card border border-border rounded-2xl p-5 md:p-6">
       <header className="flex items-center gap-3 mb-5">
         <div>
-          <h2 className="text-foreground font-semibold">AI Creative Critic</h2>
+          <h2 className="text-foreground font-semibold">AI creative critic</h2>
           <p className="text-xs text-text-muted">
             Paste your ad copy. Get scored on hook, clarity, CTA, brand and
             platform fit. One rewrite per pass.

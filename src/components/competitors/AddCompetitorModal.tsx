@@ -41,7 +41,7 @@ export function AddCompetitorModal({ isOpen, onClose }: AddCompetitorModalProps)
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between p-5 border-b border-border/50">
-            <h2 className="text-lg font-semibold text-foreground">Add Competitor</h2>
+            <h2 className="text-lg font-semibold text-foreground">Add competitor</h2>
             <button
               onClick={onClose}
               className="p-1.5 rounded-md hover:bg-card-hover transition-colors"
@@ -144,7 +144,7 @@ export function AddCompetitorModal({ isOpen, onClose }: AddCompetitorModalProps)
                 Cancel
               </Button>
               <Button type="submit" size="sm" disabled={isPending}>
-                {isPending ? "Saving…" : "Add Competitor"}
+                {isPending ? "Saving…" : "Add competitor"}
               </Button>
             </div>
           </form>

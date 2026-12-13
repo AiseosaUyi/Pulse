@@ -1001,7 +1001,7 @@ export function BlogEditorPageClient({
                     id="bp-authortitle"
                     value={authorTitle}
                     onChange={(e) => setAuthorTitle(e.target.value)}
-                    placeholder="Events Editor"
+                    placeholder="Events editor"
                     disabled={isSaving}
                   />
                 </div>

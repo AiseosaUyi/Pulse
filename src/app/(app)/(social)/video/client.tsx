@@ -35,7 +35,7 @@ type Mode = ClipMode; // identity | continuity | replicate
 // endpoint for it. Add it back here if a provider that supports it is wired in.
 const MODES: { id: Mode; label: string; icon: typeof Sparkles; hint: string }[] = [
   { id: "identity", label: "Prompt", icon: Sparkles, hint: "Describe it. Add a character for a consistent face." },
-  { id: "continuity", label: "Image → Video", icon: ImageIcon, hint: "Upload a start (and optional end) frame + a prompt." },
+  { id: "continuity", label: "Image to video", icon: ImageIcon, hint: "Upload a start (and optional end) frame + a prompt." },
 ];
 
 const ASPECTS = ["9:16", "16:9", "1:1"] as const;
@@ -179,7 +179,7 @@ export function VideoStudioClient({
       <header className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
           <div>
-            <h1 className="text-xl md:text-2xl font-bold text-foreground">Video Studio</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-foreground">Video studio</h1>
             <p className="text-sm text-text-muted mt-0.5">
               Generate short-form video with consistent characters. Prompt it, or animate a frame.
             </p>

@@ -494,9 +494,9 @@ export function TodayView({
         ))}
       </Section>
 
-      {/* 2 — Unanswered Replies */}
+      {/* 2 — Unanswered replies */}
       <Section
-        title="Unanswered Replies"
+        title="Unanswered replies"
         count={newReplies.length}
         tone="primary"
         emptyIcon={<MessageCircle size={28} />}
@@ -512,9 +512,9 @@ export function TodayView({
         ))}
       </Section>
 
-      {/* 3 — Follow Up Today */}
+      {/* 3 — Follow up today */}
       <Section
-        title="Follow Up Today"
+        title="Follow up today"
         count={dueToday.length}
         tone="muted"
         emptyIcon={<Calendar size={28} />}
@@ -532,9 +532,9 @@ export function TodayView({
         ))}
       </Section>
 
-      {/* 4 — Going Cold */}
+      {/* 4 — Going cold */}
       <Section
-        title="Going Cold"
+        title="Going cold"
         count={goingCold.length}
         tone="muted"
         emptyIcon={<Flame size={28} />}

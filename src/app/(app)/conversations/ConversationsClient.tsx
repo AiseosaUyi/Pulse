@@ -49,7 +49,7 @@ export function ConversationsClient({
               <p className="text-2xl font-bold text-status-red mt-1">{inboxSummary.unread}</p>
             </div>
             <div className="bg-card rounded-xl p-4 border border-border/50">
-              <p className="text-text-secondary text-xs">Needs Reply</p>
+              <p className="text-text-secondary text-xs">Needs reply</p>
               <p className="text-2xl font-bold text-status-yellow mt-1">{inboxSummary.unreplied}</p>
             </div>
             <div className="bg-card rounded-xl p-4 border border-border/50">

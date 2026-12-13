@@ -8,11 +8,12 @@ import { importProspects, checkExistingHandles } from "@/lib/actions/import-pros
 import type { ImportProspectRow, ImportResult } from "@/lib/actions/import-prospects";
 import { OUTBOUND_PLATFORMS } from "@/lib/types/outbound";
 import type { OutboundPlatform } from "@/lib/types/outbound";
+import { humanize } from "@/lib/utils";
 
 // ── Column field defs ────────────────────────────────────────────────────────
 
 const FIELDS = [
-  { key: "handle", label: "Handle / Username", required: true },
+  { key: "handle", label: "Handle or username", required: true },
   { key: "platform", label: "Platform", required: true },
   { key: "displayName", label: "Display name", required: false },
   { key: "eventTitle", label: "Event title", required: false },
@@ -437,7 +438,7 @@ export function ImportProspectsModal({
                     {preview.map((row, i) => (
                       <tr key={i} className="bg-card hover:bg-sidebar/40">
                         <td className="px-3 py-2 text-foreground font-medium">@{row.handle}</td>
-                        <td className="px-3 py-2 text-text-muted">{row.platform}</td>
+                        <td className="px-3 py-2 text-text-muted">{humanize(row.platform)}</td>
                         <td className="px-3 py-2 text-text-muted truncate max-w-[120px]">{row.displayName ?? "—"}</td>
                         <td className="px-3 py-2 text-text-muted truncate max-w-[140px]">{row.notes ?? "—"}</td>
                       </tr>
@@ -483,7 +484,7 @@ export function ImportProspectsModal({
                       <div key={key} className={`grid grid-cols-[1fr_80px_80px] gap-2 px-3 py-2.5 items-center transition-colors ${isSkipped ? "opacity-50" : ""}`}>
                         <div className="min-w-0">
                           <span className="text-xs font-medium text-foreground">@{r.handle}</span>
-                          <span className="text-[10px] text-text-muted ml-2">{r.platform}</span>
+                          <span className="text-[10px] text-text-muted ml-2">{humanize(r.platform)}</span>
                           {r.displayName && <span className="text-[10px] text-text-muted ml-2 truncate block">{r.displayName}</span>}
                         </div>
                         <div className="flex justify-center">

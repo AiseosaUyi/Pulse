@@ -778,7 +778,7 @@ export function MyDayView({
             {data.droppedFollowUps && data.droppedFollowUps.length > 0 && (
               <div className="border-t border-border/40 bg-sidebar/20 p-3 mt-3">
                 <div className="text-xs font-semibold text-text-muted flex items-center justify-between mb-2">
-                  <span>Dropped Leads ({data.droppedFollowUps.length})</span>
+                  <span>Dropped leads ({data.droppedFollowUps.length})</span>
                   <span className="text-[10px] text-text-muted">2+ unanswered attempts</span>
                 </div>
                 <div className="space-y-2">

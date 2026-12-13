@@ -15,7 +15,7 @@ export default function NotFound() {
           href="/dashboard"
           className="inline-flex px-4 py-2 bg-primary-500 text-white text-sm font-medium rounded-lg hover:bg-primary-600 transition-colors duration-150 active:scale-[0.98]"
         >
-          Back to Dashboard
+          Back to dashboard
         </Link>
       </div>
     </div>

@@ -66,7 +66,7 @@ export default async function StorageSettingsPage() {
           <p className="text-text-muted text-sm max-w-[400px] mx-auto">
             Extract something from a TikTok link in{" "}
             <Link href="/content-vault" className="text-primary-500 hover:underline">
-              Content Vault
+              Content vault
             </Link>{" "}
             to see files here.
           </p>

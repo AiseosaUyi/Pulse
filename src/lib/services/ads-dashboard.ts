@@ -478,7 +478,7 @@ export async function getAdsDashboard(
     if (!hasOrders && !profile.averageOrderValue)
       setup.push({ id: "orders", title: "Add average order value", why: "Pulse has no orders for you, so it can't work out your return on ad spend.", action: "Add it" });
     if (!profile.defaultPageId)
-      setup.push({ id: "page", title: "Pick your Facebook Page", why: "Needed before you can launch an ad from Pulse.", action: "Pick" });
+      setup.push({ id: "page", title: "Pick your Facebook page", why: "Needed before you can launch an ad from Pulse.", action: "Pick" });
     if (rules.length === 0)
       setup.push({ id: "guardrail", title: "Add a spend guardrail", why: "Pulse pauses or alerts you when a campaign wastes money, even at night.", action: "Add one" });
   }

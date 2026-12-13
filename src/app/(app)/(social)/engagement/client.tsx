@@ -12,7 +12,7 @@ export function AddEngagementButton() {
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
         <Plus size={16} />
-        Log Message
+        Log message
       </Button>
       <AddEngagementModal isOpen={open} onClose={() => setOpen(false)} />
     </>

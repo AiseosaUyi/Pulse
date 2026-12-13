@@ -382,7 +382,7 @@ function TaskDrawerForm({
                         : "text-text-muted hover:text-foreground"
                     }`}
                   >
-                    History & Activity
+                    History and activity
                   </button>
                 </div>
               )}
@@ -514,7 +514,7 @@ function TaskDrawerForm({
                             : "bg-muted text-text-muted hover:text-foreground"
                         }`}
                       >
-                        Recurring Habit
+                        Recurring habit
                       </button>
                       <button
                         type="button"
@@ -525,7 +525,7 @@ function TaskDrawerForm({
                             : "bg-muted text-text-muted hover:text-foreground"
                         }`}
                       >
-                        One-off Task
+                        One-off task
                       </button>
                     </div>
                   </div>
@@ -533,7 +533,7 @@ function TaskDrawerForm({
                   {kind === "one_off" ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs text-text-muted block mb-1">Due Date</label>
+                        <label className="text-xs text-text-muted block mb-1">Due date</label>
                         <Input
                           type="date"
                           value={dueDate}
@@ -541,7 +541,7 @@ function TaskDrawerForm({
                         />
                       </div>
                       <div>
-                        <label className="text-xs text-text-muted block mb-1">Due Time (optional)</label>
+                        <label className="text-xs text-text-muted block mb-1">Due time (optional)</label>
                         <Input
                           type="time"
                           value={dueTime}
@@ -579,7 +579,7 @@ function TaskDrawerForm({
 
                       {recurrence === "weekly" && (
                         <div>
-                          <label className="text-xs text-text-muted block mb-1.5">Active Days</label>
+                          <label className="text-xs text-text-muted block mb-1.5">Active days</label>
                           <div className="flex flex-wrap gap-1.5">
                             {WEEKDAYS.map((w) => {
                               const active = recurrenceDays.includes(w.day);
@@ -604,7 +604,7 @@ function TaskDrawerForm({
 
                       {recurrence === "monthly" && (
                         <div>
-                          <label className="text-xs text-text-muted block mb-1">Day of Month</label>
+                          <label className="text-xs text-text-muted block mb-1">Day of month</label>
                           <Input
                             type="number"
                             min={1}
@@ -618,7 +618,7 @@ function TaskDrawerForm({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                         <div>
-                          <label className="text-xs text-text-muted block mb-1">Start Date</label>
+                          <label className="text-xs text-text-muted block mb-1">Start date</label>
                           <Input
                             type="date"
                             value={startDate}
@@ -626,7 +626,7 @@ function TaskDrawerForm({
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-text-muted block mb-1">End Date (optional)</label>
+                          <label className="text-xs text-text-muted block mb-1">End date (optional)</label>
                           <Input
                             type="date"
                             value={endDate}
@@ -715,22 +715,22 @@ function TaskDrawerForm({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs text-text-muted block mb-1">Proof Required</label>
+                      <label className="text-xs text-text-muted block mb-1">Proof required</label>
                       <select
                         value={proofRequired}
                         onChange={(e) => setProofRequired(e.target.value as ProofRequired)}
                         className="w-full h-10 px-3 rounded-lg border border-border bg-card text-foreground text-sm"
                       >
                         <option value="none">None (just check off)</option>
-                        <option value="link">URL Link (e.g. tweet, sheet, PR)</option>
-                        <option value="note">Written Note (e.g. summary, minutes)</option>
-                        <option value="image">Screenshot / Image Upload</option>
+                        <option value="link">Link (e.g. tweet, sheet, PR)</option>
+                        <option value="note">Written note (e.g. summary, minutes)</option>
+                        <option value="image">Screenshot or image upload</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="text-xs text-text-muted block mb-1">
-                        Proof Instructions / Hint
+                        Proof instructions or hint
                       </label>
                       <Input
                         value={proofHint}
@@ -743,7 +743,7 @@ function TaskDrawerForm({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-muted/30 p-3 rounded-xl border border-border">
                     <div>
                       <label className="text-xs text-text-muted block mb-1">
-                        Track a Metric (optional)
+                        Track a metric (optional)
                       </label>
                       <Input
                         value={metricLabel}
@@ -753,7 +753,7 @@ function TaskDrawerForm({
                     </div>
                     <div>
                       <label className="text-xs text-text-muted block mb-1">
-                        Target Value (optional)
+                        Target value (optional)
                       </label>
                       <Input
                         type="number"

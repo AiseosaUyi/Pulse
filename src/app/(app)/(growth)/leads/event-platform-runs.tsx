@@ -21,6 +21,7 @@ import {
   type EventScraperRunRecord,
 } from "@/lib/types/event-scraper";
 import { isUnresolvedProspectHandle, type ProspectRecord } from "@/lib/types/outbound";
+import { humanize } from "@/lib/utils";
 
 export interface EventScraperPlatformOption {
   id: string;
@@ -266,7 +267,7 @@ export function EventPlatformRuns({
                                 <span className="text-text-muted"> · {p.eventTitle}</span>
                               )}
                             </span>
-                            <span className="text-text-muted shrink-0">{p.status}</span>
+                            <span className="text-text-muted shrink-0">{humanize(p.status)}</span>
                           </li>
                         ))}
                       </ul>
