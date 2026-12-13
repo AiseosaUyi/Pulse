@@ -126,9 +126,6 @@ export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
   return (
     <section className="bg-card border border-border rounded-2xl p-5 md:p-6">
       <header className="flex items-center gap-3 mb-5">
-        <div className="h-9 w-9 rounded-full bg-primary-500/10 text-primary-500 flex items-center justify-center">
-          <Sparkles size={16} />
-        </div>
         <div>
           <h2 className="text-foreground font-semibold">AI Creative Critic</h2>
           <p className="text-xs text-text-muted">

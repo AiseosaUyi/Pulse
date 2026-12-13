@@ -1,8 +1,9 @@
 // Ads: the page a founder opens every morning to run Meta ads.
-// Top to bottom: what to finish setting up, what to do today (rules + coach),
-// how the numbers moved, spend over time, every campaign with on/off and
-// budget controls, then tabs for winning ads, guardrails, the critic,
-// competitors and setup. One period control drives every number.
+// Wide screens: two columns. The main column shows how the ads are doing
+// (numbers, spend over time, campaigns, then tabs for winning ads,
+// guardrails, the critic, competitors and setup). The right column shows
+// what to do now (finish setup, today's moves, ad ideas). On a phone the
+// right column comes first. One period control drives every number.
 // Spec: docs/ADS-V2-SPEC.md.
 
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { AdsUiProvider } from "./ads-ui";
 import { CampaignsTable } from "./campaigns-table";
 import { MoreTabs } from "./more-tabs";
 import { NewAdWizard } from "./new-ad-wizard";
-import { KpiTiles, Moves, SetupStrip, Toolbar } from "./overview";
+import { KpiTiles, Moves, SetupChecklist, Toolbar } from "./overview";
 import { CompetitorsSection } from "./sections";
 import { HelpPanel } from "./help-panel";
 import { Trend } from "./trend";
@@ -36,9 +37,28 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
   const hasAccounts = d.accounts.length > 0;
   const metaAccounts = d.accounts.filter((a) => a.platform === "meta" && a.status === "active");
 
+  const moreTabs = (
+  <MoreTabs
+    hasAccounts={hasAccounts}
+    campaigns={d.campaigns}
+    currency={d.currency}
+    rules={d.rules}
+    accounts={d.accounts}
+    profile={d.profile}
+    playbookConfigured={d.playbookConfigured}
+    market={d.market}
+    business={d.business}
+    hasOrders={d.hasOrders}
+    changes={d.changes}
+    critic={<AdCritiquePanel tenantSlug={tenant.slug} />}
+    competitors={<CompetitorsSection tenantSlug={tenant.slug} country={d.playbook.country} />}
+    guardrailsPanel={hasAccounts ? <BudgetRulesPanel tenantSlug={tenant.slug} accounts={d.accounts} initialRules={d.rules} /> : null}
+  />
+  );
+
   return (
     <AdsUiProvider canEdit={canEdit} currency={d.currency} playbook={d.playbook} initialTab={!d.playbookConfigured ? "setup" : hasAccounts ? "creatives" : "critic"}>
-      <div className="p-4 md:p-8 max-w-[1200px] space-y-5">
+      <div className="p-4 md:p-8 max-w-[1440px] space-y-5">
         <header className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold text-foreground">Ads</h1>
@@ -71,15 +91,18 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
             </Link>
           </section>
         ) : (
-          <>
-            <SetupStrip items={d.setup} />
-            <Moves
-              insights={d.insights}
-              period={d.period.key}
-              accountId={d.selectedAccountId}
-              hasAccounts={hasAccounts}
-              budgets={Object.fromEntries(d.campaigns.filter((c) => c.budgetAmount).map((c) => [c.externalId, { amount: c.budgetAmount as number, mode: c.budgetMode }]))}
-            />
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+            <aside className="space-y-4 xl:order-last" aria-label="What to do now">
+              <SetupChecklist items={d.setup} />
+              <Moves
+                insights={d.insights}
+                period={d.period.key}
+                accountId={d.selectedAccountId}
+                hasAccounts={hasAccounts}
+                budgets={Object.fromEntries(d.campaigns.filter((c) => c.budgetAmount).map((c) => [c.externalId, { amount: c.budgetAmount as number, mode: c.budgetMode }]))}
+              />
+            </aside>
+            <div className="min-w-0 space-y-5">
             <KpiTiles
               kpis={d.kpis}
               deltas={d.deltas}
@@ -96,25 +119,12 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
               targetCost={d.business.targetCost}
               accountExternalIds={Object.fromEntries(d.accounts.map((a) => [a.id, a.externalAccountId]))}
             />
-          </>
+            {moreTabs}
+            </div>
+          </div>
         )}
 
-        <MoreTabs
-          hasAccounts={hasAccounts}
-          campaigns={d.campaigns}
-          currency={d.currency}
-          rules={d.rules}
-          accounts={d.accounts}
-          profile={d.profile}
-          playbookConfigured={d.playbookConfigured}
-          market={d.market}
-          business={d.business}
-          hasOrders={d.hasOrders}
-          changes={d.changes}
-          critic={<AdCritiquePanel tenantSlug={tenant.slug} />}
-          competitors={<CompetitorsSection tenantSlug={tenant.slug} country={d.playbook.country} />}
-          guardrailsPanel={hasAccounts ? <BudgetRulesPanel tenantSlug={tenant.slug} accounts={d.accounts} initialRules={d.rules} /> : null}
-        />
+        {!hasAccounts && moreTabs}
 
         <HelpPanel targetCost={d.business.targetCost} currency={d.currency} />
         {metaAccounts.length > 0 && (
