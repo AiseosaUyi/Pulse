@@ -385,6 +385,13 @@ export async function getLaunchReadinessAction(adAccountId: string): Promise<Res
         href: "https://www.facebook.com/business-support-home",
       });
     }
+    if (r.prepaidEmpty) {
+      blockers.push({
+        title: "This ad account's prepaid balance is 0",
+        fix: "It runs on a prepaid balance. Add funds in Meta Billing and payments (even a little covers a test), or add a card. Meta refuses new campaigns until there is money to spend.",
+        href: `https://business.facebook.com/billing_hub/payment_settings?asset_id=${act}`,
+      });
+    }
     if (r.hasPaymentMethod === false) {
       blockers.push({
         title: "No payment method on this ad account",

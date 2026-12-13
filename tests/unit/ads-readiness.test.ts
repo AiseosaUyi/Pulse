@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMetaPermissionDenied } from "@/lib/composio/ads-executors";
+import { isMetaPermissionDenied, isPrepaidEmpty } from "@/lib/composio/ads-executors";
 
 describe("isMetaPermissionDenied", () => {
   it("matches Meta's (#10) error as Composio surfaces it", () => {
@@ -14,5 +14,18 @@ describe("isMetaPermissionDenied", () => {
   it("ignores other failures", () => {
     expect(isMetaPermissionDenied(new Error("Composio tool METAADS_GET_OBJECT failed: timeout"))).toBe(false);
     expect(isMetaPermissionDenied(new Error("(#100) Invalid parameter"))).toBe(false);
+  });
+});
+
+describe("isPrepaidEmpty", () => {
+  it("flags a zero prepaid balance as Meta returns it", () => {
+    expect(isPrepaidEmpty({ id: "6325656250882061", type: 20, display_string: "Available balance (NGN0.00)" })).toBe(true);
+  });
+  it("passes a funded prepaid balance", () => {
+    expect(isPrepaidEmpty({ type: 20, display_string: "Available balance (NGN1,500.00)" })).toBe(false);
+  });
+  it("ignores cards and missing details", () => {
+    expect(isPrepaidEmpty({ type: 1, display_string: "Visa *1234" })).toBe(false);
+    expect(isPrepaidEmpty(null)).toBe(false);
   });
 });
