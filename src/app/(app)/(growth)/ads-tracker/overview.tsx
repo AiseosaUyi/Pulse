@@ -246,7 +246,7 @@ export function Moves({
           {list.map((i) => (
             <li key={i.id} className="rounded-xl border border-border/50 p-3">
               <div className="flex items-start justify-between gap-2">
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${SEV[i.severity].cls}`}>{SEV[i.severity].label}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${SEV[i.severity].cls}`}>{SEV[i.severity].label}</span>
                 <button
                   onClick={() => setDismissed((d) => new Set(d).add(i.id))}
                   className="-mr-1 -mt-1 p-1 rounded-md text-text-muted opacity-60 hover:opacity-100 hover:text-foreground"
@@ -341,7 +341,7 @@ function Tile({
   return (
     <div className="rounded-xl border border-border/50 bg-card p-3.5">
       <div className="flex items-center gap-1">
-        <p className="text-text-secondary text-[11px] uppercase tracking-wide">{label}</p>
+        <p className="text-text-secondary text-[11px]">{label}</p>
         <span className="group relative inline-flex">
           <Info className="size-3 text-text-muted" aria-hidden />
           <span className="sr-only">{help}</span>

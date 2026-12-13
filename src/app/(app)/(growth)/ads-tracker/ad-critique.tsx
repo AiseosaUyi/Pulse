@@ -274,7 +274,7 @@ export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
 
           <div className="grid md:grid-cols-2 gap-4">
             <div className="rounded-lg border border-status-green/20 bg-status-green/5 p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-status-green mb-2 flex items-center gap-1.5">
+              <h3 className="text-xs font-semibold text-status-green mb-2 flex items-center gap-1.5">
                 <CheckCircle2 size={12} />
                 What&apos;s working
               </h3>
@@ -287,7 +287,7 @@ export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
               </ul>
             </div>
             <div className="rounded-lg border border-status-red/20 bg-status-red/5 p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-status-red mb-2 flex items-center gap-1.5">
+              <h3 className="text-xs font-semibold text-status-red mb-2 flex items-center gap-1.5">
                 <AlertTriangle size={12} />
                 What&apos;s hurting ROAS
               </h3>
@@ -303,7 +303,7 @@ export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
 
           {critique.failure_modes.length > 0 && (
             <div className="rounded-lg border border-border p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">
+              <h3 className="text-xs font-semibold text-text-muted mb-2">
                 Cost-driver analysis
               </h3>
               <ul className="space-y-2">
@@ -319,7 +319,7 @@ export function AdCritiquePanel({ tenantSlug }: { tenantSlug: string }) {
 
           <div className="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4">
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-500">
+              <h3 className="text-xs font-semibold text-primary-500">
                 Ready-to-ship rewrite
               </h3>
               <button
@@ -356,7 +356,7 @@ function CritiqueVerdict({ critique }: { critique: AdCritique }) {
     >
       <style.Icon size={18} className="shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0">
-        <p className="text-xs uppercase tracking-wide opacity-80">Verdict</p>
+        <p className="text-xs opacity-80">Verdict</p>
         <p className="text-sm font-bold mt-0.5">{style.label}</p>
         <p className="text-xs mt-1 leading-relaxed">{critique.verdict_reason}</p>
       </div>
@@ -390,7 +390,7 @@ function ScoreTile({
           : "border-border bg-sidebar/30"
       }`}
     >
-      <p className="text-[10px] uppercase tracking-wide text-text-muted">{label}</p>
+      <p className="text-[10px] text-text-muted">{label}</p>
       <p className={`text-lg font-bold ${tone} mt-0.5`}>
         {value}
         <span className="text-xs text-text-muted font-normal">/{max}</span>
@@ -410,7 +410,7 @@ function RewriteField({
 }) {
   return (
     <div>
-      <dt className="text-[10px] uppercase tracking-wide text-text-muted">{label}</dt>
+      <dt className="text-[10px] text-text-muted">{label}</dt>
       <dd
         className={`text-foreground mt-0.5 ${
           multiline ? "whitespace-pre-wrap leading-relaxed" : ""

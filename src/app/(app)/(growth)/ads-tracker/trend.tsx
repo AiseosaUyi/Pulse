@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { count, money } from "@/lib/ads/metrics";
 import type { DailyPoint } from "@/lib/services/ads-dashboard";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 
 const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
@@ -47,19 +48,15 @@ export function Trend({
                 : `Last 12 months · ${money(total, currency)}. Tap a month to open it.`}
           </p>
         </div>
-        <div className="inline-flex rounded-full border border-border/60 p-0.5 text-xs" role="tablist">
-          {(["daily", "monthly"] as const).map((v) => (
-            <button
-              key={v}
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={`rounded-full px-3 py-1 font-medium ${view === v ? "bg-primary-500 text-white" : "text-text-secondary hover:text-foreground"}`}
-            >
-              {v === "daily" ? "Daily" : "Monthly"}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Chart view"
+          value={view}
+          onChange={setView}
+          options={[
+            { key: "daily", label: "Daily" },
+            { key: "monthly", label: "Monthly" },
+          ]}
+        />
       </div>
 
       {total === 0 ? (
