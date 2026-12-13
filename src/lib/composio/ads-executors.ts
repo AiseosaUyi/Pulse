@@ -395,17 +395,22 @@ export async function pauseMetaCampaign(
   });
 }
 
+/**
+ * Composio's metaads write tools take budgets in the account currency's
+ * main unit (naira, not kobo) and convert to Meta's minor units
+ * themselves: a create with daily_budget 100000 reached Meta as
+ * 10000000 (Composio log, 13 Dec 2026). Reads come back raw, in minor
+ * units. So: write major, read minor / 100, and verify every write.
+ */
 export async function updateMetaCampaignBudget(
   conn: ResolvedConnection,
   campaignId: string,
   budgetMode: "daily" | "lifetime",
-  newBudgetMinorUnits: number
+  newBudgetMajor: number
 ): Promise<void> {
   await exec("METAADS_UPDATE_CAMPAIGN", conn, {
     campaign_id: campaignId,
-    ...(budgetMode === "daily"
-      ? { daily_budget: newBudgetMinorUnits }
-      : { lifetime_budget: newBudgetMinorUnits }),
+    ...(budgetMode === "daily" ? { daily_budget: newBudgetMajor } : { lifetime_budget: newBudgetMajor }),
   });
 }
 
@@ -506,13 +511,15 @@ export async function createMetaCampaign(
   conn: ResolvedConnection,
   input: { accountId: string; name: string; objective: string; dailyBudgetMinor: number }
 ): Promise<string> {
+  // Composio takes the main currency unit (see updateMetaCampaignBudget).
+  const dailyBudgetMajor = Math.round(input.dailyBudgetMinor / 100);
   const data = await exec("METAADS_CREATE_CAMPAIGN", conn, {
     account_id: actId(input.accountId),
     name: input.name,
     objective: input.objective,
     status: "PAUSED",
     special_ad_categories: [],
-    daily_budget: input.dailyBudgetMinor,
+    daily_budget: dailyBudgetMajor,
     bid_strategy: "LOWEST_COST_WITHOUT_CAP",
   });
   return pickId(data);

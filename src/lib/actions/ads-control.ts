@@ -242,7 +242,7 @@ export async function changeCampaignBudget(input: {
     const conn = await resolveConnectionById(account.connected_account_id ?? "");
     if (!conn) return { success: false, error: "The Meta connection is no longer active. Reconnect it in Settings." };
     const mode = target.budget_mode === "daily" ? "daily" : "lifetime";
-    await updateMetaCampaignBudget(conn, input.externalId, mode, newAmount * 100);
+    await updateMetaCampaignBudget(conn, input.externalId, mode, newAmount);
     try {
       await verifyMetaCampaignBudget(conn, input.externalId, newAmount);
     } catch (check) {
@@ -251,7 +251,7 @@ export async function changeCampaignBudget(input: {
       // does not stick either, pause so nothing overspends.
       let restored = false;
       try {
-        await updateMetaCampaignBudget(conn, input.externalId, mode, current * 100);
+        await updateMetaCampaignBudget(conn, input.externalId, mode, current);
         await verifyMetaCampaignBudget(conn, input.externalId, current);
         restored = true;
       } catch {

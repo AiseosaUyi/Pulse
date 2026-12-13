@@ -74,13 +74,13 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const firstLine = primaryText.split("\n")[0] ?? "";
   const checks = [
     { ok: !!image, label: "Has an image" },
-    { ok: primaryText.length > 0 && firstLine.length <= PRIMARY_TEXT_VISIBLE, label: `First line fits before "See more" (${firstLine.length}/${PRIMARY_TEXT_VISIBLE})` },
+    { ok: primaryText.length > 0 && firstLine.length <= PRIMARY_TEXT_VISIBLE, label: `First line fits before "See more" (${firstLine.length}/${PRIMARY_TEXT_VISIBLE})`, soft: primaryText.length > 0 },
     { ok: headline.length > 0 && headline.length <= HEADLINE_MAX, label: `Headline is short (${headline.length}/${HEADLINE_MAX})` },
     { ok: goal === "messages" || /^https:\/\//.test(link), label: "Link starts with https://" },
   ];
   const stepValid = [
     !!account && !(GOAL_INFO[goal].needsPixel && !account.hasPixel),
-    checks.every((c) => c.ok),
+    checks.every((c) => c.ok || ("soft" in c && c.soft)),
     budget >= 1000 && ageMin <= ageMax,
     true,
   ];
@@ -328,7 +328,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               )}
               <ul className="space-y-1">
                 {checks.map((c) => (
-                  <li key={c.label} className={`flex items-center gap-1.5 text-xs ${c.ok ? "text-status-green" : "text-text-muted"}`}>
+                  <li key={c.label} className={`flex items-center gap-1.5 text-xs ${c.ok ? "text-status-green" : "soft" in c && c.soft ? "text-status-yellow" : "text-text-muted"}`}>
                     <Check className={`size-3.5 ${c.ok ? "" : "opacity-30"}`} /> {c.label}
                   </li>
                 ))}
