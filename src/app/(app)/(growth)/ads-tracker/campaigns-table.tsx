@@ -236,7 +236,7 @@ export function CampaignsTable({
                       <dd className="font-medium text-foreground">{money(c.cur.spend, currency)}</dd>
                     </div>
                     <div>
-                      <dt className="text-text-muted">{labelFor(c.resultKind).many}</dt>
+                      <dt className="text-text-muted first-letter:uppercase">{labelFor(c.resultKind).many}</dt>
                       <dd className="font-medium text-foreground">{count(c.cur.results)}</dd>
                     </div>
                     <div>
