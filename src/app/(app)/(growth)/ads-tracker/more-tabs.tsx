@@ -124,10 +124,10 @@ function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency
   return (
     <div>
       <p className="text-xs text-text-muted mb-3">Best first: lowest cost per result, then highest click rate. Copy what works into a new ad.</p>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {ads.slice(0, 12).map((a, i) => (
           <li key={a.externalId} className="rounded-xl border border-border/50 overflow-hidden flex flex-col">
-            <div className="relative aspect-[4/3] bg-sidebar grid place-items-center">
+            <div className={`relative bg-sidebar grid place-items-center ${a.imageUrl ? "aspect-[4/3]" : "h-20"}`}>
               {a.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={a.imageUrl} alt="" className="size-full object-cover" loading="lazy" />
