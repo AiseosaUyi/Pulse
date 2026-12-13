@@ -12,8 +12,8 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
   if (!digest) {
     return (
       <div className="p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.05em] text-text-muted mb-4">
-          Weekly Digest
+        <h2 className="text-sm font-semibold text-text-muted mb-4">
+          Weekly digest
         </h2>
         <EmptyState
           compact
@@ -29,8 +29,8 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
 
   return (
     <div className="p-5 space-y-3">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.05em] text-text-muted">
-        Weekly Digest — {tenantName}
+      <h2 className="text-sm font-semibold text-text-muted">
+        Weekly digest · {tenantName}
       </h2>
 
       {/* Winning Formats */}
@@ -95,11 +95,11 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
         </p>
       </div>
 
-      {/* Content Pipeline */}
+      {/* Content pipeline */}
       {briefCount > 0 && (
         <div className="pt-3 border-t border-border/30">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.05em] text-text-muted mb-3">
-            Content Pipeline
+          <h2 className="text-sm font-semibold text-text-muted mb-3">
+            Content pipeline
           </h2>
           <div className="bg-card rounded-lg border border-border/50 p-3.5">
             <h3 className="text-[13px] font-semibold text-primary-500">

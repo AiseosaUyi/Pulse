@@ -19,3 +19,10 @@ export function truncateSafe(text: string, maxLength: number): string {
   if (code >= 0xd800 && code <= 0xdbff) end -= 1;
   return text.slice(0, end);
 }
+
+/** A stored code ("in_progress", "instagram") as a label: "In progress", "Instagram". */
+export function humanize(value: string | null | undefined): string {
+  if (!value) return "";
+  const s = value.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

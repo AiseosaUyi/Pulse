@@ -75,7 +75,7 @@ export default async function LandingPage() {
 
       {/* Hero */}
       <section className="mx-auto max-w-6xl px-6 pt-24 pb-20">
-        <p className="text-xs font-semibold uppercase tracking-widest text-primary-500 mb-4">
+        <p className="text-xs font-semibold text-primary-500 mb-4">
           Marketing OS
         </p>
         <h1
@@ -112,7 +112,7 @@ export default async function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border/40">
             {features.map((f) => (
               <div key={f.number} className="bg-background p-10">
-                <p className="text-[11px] font-bold text-text-muted uppercase tracking-widest mb-4">
+                <p className="text-[11px] font-bold text-text-muted mb-4">
                   {f.number}
                 </p>
                 <h3

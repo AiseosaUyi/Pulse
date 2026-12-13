@@ -21,7 +21,7 @@ export default async function ResetPasswordPage({
 
   return (
     <div className="bg-card border border-white-200 rounded-2xl p-8">
-      <div className="inline-flex items-center gap-1.5 text-success-500 text-xs font-semibold tracking-wide uppercase mb-3">
+      <div className="inline-flex items-center gap-1.5 text-success-500 text-xs font-semibold mb-3">
         <CheckCircle2 size={14} />
         Email verified
       </div>

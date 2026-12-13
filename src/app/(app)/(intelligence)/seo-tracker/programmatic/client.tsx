@@ -31,6 +31,7 @@ import type {
   TemplateVariable,
 } from "@/lib/types/programmatic";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { humanize } from "@/lib/utils";
 
 interface Props {
   tenantSlug: string;
@@ -182,7 +183,7 @@ export function ProgrammaticClient({ tenantSlug, templates, pages }: Props) {
                     <div className="mt-3 flex flex-wrap gap-3 text-xs">
                       {t.variables.map((v) => (
                         <div key={v.name} className="flex items-center gap-1.5">
-                          <span className="text-text-muted uppercase tracking-wide">
+                          <span className="text-text-muted">
                             {v.name}:
                           </span>
                           <div className="flex flex-wrap gap-1">
@@ -217,16 +218,16 @@ export function ProgrammaticClient({ tenantSlug, templates, pages }: Props) {
                       <table className="w-full">
                         <thead>
                           <tr className="border-b border-border/30">
-                            <th className="text-left px-5 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                            <th className="text-left px-5 py-2 text-[11px] font-semibold text-text-muted">
                               Title
                             </th>
-                            <th className="text-left px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                            <th className="text-left px-3 py-2 text-[11px] font-semibold text-text-muted">
                               Slug
                             </th>
-                            <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                            <th className="text-center px-3 py-2 text-[11px] font-semibold text-text-muted">
                               Status
                             </th>
-                            <th className="text-right px-5 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                            <th className="text-right px-5 py-2 text-[11px] font-semibold text-text-muted">
                               Actions
                             </th>
                           </tr>
@@ -491,13 +492,13 @@ function StatusToggle({
         })
       }
       disabled={isPending}
-      className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wide transition-colors ${
+      className={`text-[11px] px-2 py-0.5 rounded-full font-semibold transition-colors ${
         status === "published"
           ? "bg-status-green/15 text-status-green hover:bg-status-green/25"
           : "bg-sidebar border border-border text-text-muted hover:text-foreground"
       }`}
     >
-      {status}
+      {humanize(status)}
     </button>
   );
 }
@@ -802,7 +803,7 @@ function PagePreviewModal({
       <div className="bg-card rounded-2xl border border-border w-full max-w-3xl my-8">
         <div className="flex items-center justify-between p-5 border-b border-border/30">
           <div className="min-w-0 flex-1 mr-3">
-            <p className="text-xs text-text-muted uppercase tracking-wide">
+            <p className="text-xs text-text-muted">
               Preview · {page.status}
             </p>
             <h2 className="text-foreground font-semibold truncate">
@@ -824,7 +825,7 @@ function PagePreviewModal({
         <div className="p-5 space-y-4">
           {page.metaDescription && (
             <section>
-              <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-1">
+              <h4 className="text-xs text-text-muted font-semibold mb-1">
                 Meta description
               </h4>
               <p className="text-foreground text-sm italic">
@@ -834,7 +835,7 @@ function PagePreviewModal({
           )}
 
           <section>
-            <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+            <h4 className="text-xs text-text-muted font-semibold mb-2">
               Variables
             </h4>
             <div className="flex flex-wrap gap-2 text-xs">
@@ -850,7 +851,7 @@ function PagePreviewModal({
           </section>
 
           <section>
-            <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2 flex items-center gap-1">
+            <h4 className="text-xs text-text-muted font-semibold mb-2 flex items-center gap-1">
               Body
               {page.bodyMd && (
                 <button

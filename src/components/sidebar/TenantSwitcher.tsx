@@ -108,7 +108,7 @@ export function TenantSwitcher({ tenants, currentSlug, placement = "sidebar" }: 
             placement === "sidebar" ? "bottom-full left-3 right-3 mb-2" : "top-full right-0 w-64 mt-2",
           )}
         >
-          <p className="px-3 pt-2 pb-1 text-[10px] font-medium uppercase tracking-[0.14em] text-gray-400">
+          <p className="px-3 pt-2 pb-1 text-[11px] font-medium text-gray-400">
             Workspaces
           </p>
           {tenants.map((tenant) => (

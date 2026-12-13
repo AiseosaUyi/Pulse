@@ -263,7 +263,7 @@ export function AuditWizardClient({ tenantSlug, tenantName }: Props) {
           )}
 
           <div className="mt-6 pt-5 border-t border-border/60">
-            <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">You get</p>
+            <p className="text-xs font-semibold text-text-muted">You get</p>
             <ul className="mt-3 grid grid-cols-2 gap-2.5">
               {OUTCOMES.map(({ icon: Icon, label }) => (
                 <li key={label} className="flex items-center gap-2.5 text-sm text-foreground">

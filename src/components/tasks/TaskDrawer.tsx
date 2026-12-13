@@ -36,6 +36,7 @@ import {
   createTeamPersonAction,
 } from "@/lib/actions/tasks";
 import { AssigneePicker } from "@/components/shared/AssigneePicker";
+import { humanize } from "@/lib/utils";
 
 const WEEKDAYS = [
   { day: 1, label: "Mon" },
@@ -342,7 +343,7 @@ function TaskDrawerForm({
               </span>
               {task && (
                 <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                     task.status === "active"
                       ? "bg-primary-500/10 text-primary-500"
                       : task.status === "paused"
@@ -350,7 +351,7 @@ function TaskDrawerForm({
                       : "bg-muted text-text-muted"
                   }`}
                 >
-                  {task.status}
+                  {humanize(task.status)}
                 </span>
               )}
             </div>
@@ -402,8 +403,8 @@ function TaskDrawerForm({
               <>
                 {/* Title */}
                 <div>
-                  <label className="text-xs font-semibold text-foreground uppercase tracking-wider block mb-1">
-                    Task Title <span className="text-error-500">*</span>
+                  <label className="text-xs font-semibold text-foreground block mb-1">
+                    Task title <span className="text-error-500">*</span>
                   </label>
                   <Input
                     value={title}
@@ -416,8 +417,8 @@ function TaskDrawerForm({
 
                 {/* Description */}
                 <div>
-                  <label className="text-xs font-semibold text-foreground uppercase tracking-wider block mb-1">
-                    Description / Context
+                  <label className="text-xs font-semibold text-foreground block mb-1">
+                    Description or context
                   </label>
                   <Textarea
                     value={description}
@@ -431,7 +432,7 @@ function TaskDrawerForm({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-semibold text-foreground uppercase tracking-wider block">
+                      <label className="text-xs font-semibold text-foreground block">
                         Assignee
                       </label>
                       {isAdmin && (
@@ -475,7 +476,7 @@ function TaskDrawerForm({
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-foreground uppercase tracking-wider block mb-1">
+                    <label className="text-xs font-semibold text-foreground block mb-1">
                       Priority
                     </label>
                     <select
@@ -500,8 +501,8 @@ function TaskDrawerForm({
                 {/* Task Kind & Schedule */}
                 <div className="space-y-4 pt-4 border-t border-border">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-foreground uppercase tracking-wider">
-                      Schedule & Recurrence
+                    <label className="text-xs font-semibold text-foreground">
+                      Schedule and recurrence
                     </label>
                     <div className="flex items-center gap-2">
                       <button
@@ -641,7 +642,7 @@ function TaskDrawerForm({
                 <div className="space-y-3 pt-4 border-t border-border">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-semibold text-foreground uppercase tracking-wider block">
+                      <span className="text-xs font-semibold text-foreground block">
                         Checklist ({checklist.length})
                       </span>
                       <span className="text-xs text-text-muted">
@@ -708,8 +709,8 @@ function TaskDrawerForm({
 
                 {/* Proof & Metric Requirements */}
                 <div className="space-y-4 pt-4 border-t border-border">
-                  <label className="text-xs font-semibold text-foreground uppercase tracking-wider block">
-                    Proof & Measurement Verification
+                  <label className="text-xs font-semibold text-foreground block">
+                    Proof and measurement
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -766,7 +767,7 @@ function TaskDrawerForm({
 
                 {/* Tags */}
                 <div className="space-y-2 pt-4 border-t border-border">
-                  <label className="text-xs font-semibold text-foreground uppercase tracking-wider block">
+                  <label className="text-xs font-semibold text-foreground block">
                     Tags
                   </label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
@@ -807,7 +808,7 @@ function TaskDrawerForm({
 
                 {/* Approval & watchers */}
                 <div className="space-y-3 pt-4 border-t border-border">
-                  <label className="text-xs font-semibold text-foreground uppercase tracking-wider block">
+                  <label className="text-xs font-semibold text-foreground block">
                     Approval and watchers
                   </label>
                   <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
@@ -861,7 +862,7 @@ function TaskDrawerForm({
               /* History & Comments Tab */
               <div className="space-y-6">
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3">
+                  <h4 className="text-xs font-bold text-text-muted mb-3">
                     Comments
                   </h4>
                   <div className="space-y-3 mb-4">
@@ -905,9 +906,9 @@ function TaskDrawerForm({
                 </div>
 
                 <div className="pt-4 border-t border-border">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-3 flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold text-text-muted mb-3 flex items-center gap-1.5">
                     <History size={14} />
-                    <span>Audit Trail</span>
+                    <span>Audit trail</span>
                   </h4>
                   <div className="space-y-2">
                     {events.length === 0 ? (
@@ -919,8 +920,8 @@ function TaskDrawerForm({
                           className="p-2.5 rounded-lg bg-muted/40 border border-border text-[11px] flex items-center justify-between"
                         >
                           <div>
-                            <span className="font-semibold text-foreground uppercase tracking-wide">
-                              {e.action.replace(/_/g, " ")}
+                            <span className="font-semibold text-foreground">
+                              {humanize(e.action)}
                             </span>
                             {e.actorProfile?.displayName && (
                               <span className="text-text-muted ml-1.5">

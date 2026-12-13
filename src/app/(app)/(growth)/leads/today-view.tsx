@@ -98,13 +98,13 @@ function FollowUpRow({
           </span>
           {isUnresolvedProspectHandle(prospect) && (
             <span
-              className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
+              className="text-[11px] px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
               title="We couldn't resolve a real social handle for this lead — this identifier was auto-generated, not verified."
             >
               Unverified
             </span>
           )}
-          <span className="text-xs uppercase tracking-wide text-text-muted">
+          <span className="text-xs text-text-muted">
             {PLATFORM_LABELS[prospect.platform]}
           </span>
           <OwnerChip owner={prospect.owner ?? ((prospect.signalData as Record<string, unknown>)?.owner as string) ?? null} compact />
@@ -202,7 +202,7 @@ function ReplyRow({
             @{reply.prospect?.handle ?? "unknown"}
           </span>
           {reply.prospect && (
-            <span className="text-xs uppercase tracking-wide text-text-muted">
+            <span className="text-xs text-text-muted">
               {PLATFORM_LABELS[reply.prospect.platform]}
             </span>
           )}
@@ -279,13 +279,13 @@ function GoingColdRow({
           </span>
           {isUnresolvedProspectHandle(prospect) && (
             <span
-              className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
+              className="text-[11px] px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
               title="We couldn't resolve a real social handle for this lead — this identifier was auto-generated, not verified."
             >
               Unverified
             </span>
           )}
-          <span className="text-xs uppercase tracking-wide text-text-muted">
+          <span className="text-xs text-text-muted">
             {PLATFORM_LABELS[prospect.platform]}
           </span>
           <OwnerChip owner={prospect.owner ?? ((prospect.signalData as Record<string, unknown>)?.owner as string) ?? null} compact />
@@ -352,7 +352,7 @@ function Section({
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
       <div className={`px-4 py-2.5 border-b ${headerTone}`}>
-        <span className="text-[11px] font-semibold uppercase tracking-wide">
+        <span className="text-[11px] font-semibold">
           {title}
         </span>
         <span className="ml-2 text-xs">{count}</span>

@@ -82,7 +82,7 @@ export default async function NeedsYouPage() {
             if (items.length === 0) return null;
             return (
               <div key={priority}>
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">
+                <h2 className="text-xs font-semibold text-text-muted mb-2">
                   {PRIORITY_LABEL[priority]}
                 </h2>
                 <div className="space-y-2">
@@ -114,7 +114,7 @@ export default async function NeedsYouPage() {
                               {item.label}
                             </span>
                             {!item.done && (
-                              <span className="text-[10px] uppercase tracking-wide text-text-muted px-1.5 py-0.5 rounded-full bg-sidebar border border-border/50">
+                              <span className="text-[11px] text-text-muted px-1.5 py-0.5 rounded-full bg-sidebar border border-border/50">
                                 {KIND_LABEL[item.kind]}
                               </span>
                             )}

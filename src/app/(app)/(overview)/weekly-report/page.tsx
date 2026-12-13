@@ -99,7 +99,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
     <div className="space-y-6">
       {/* Strategic brief */}
       <section className="bg-card rounded-2xl border border-border p-6">
-        <h2 className="text-xs uppercase tracking-[0.14em] text-text-muted mb-3 font-semibold">
+        <h2 className="text-xs text-text-muted mb-3 font-semibold">
           Strategic brief
         </h2>
         <p className="text-foreground leading-relaxed whitespace-pre-wrap">
@@ -110,7 +110,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
       {/* Recommended actions */}
       {digest.recommendedActions.length > 0 && (
         <section>
-          <h2 className="text-xs uppercase tracking-[0.14em] text-text-muted mb-3 font-semibold">
+          <h2 className="text-xs text-text-muted mb-3 font-semibold">
             Recommended actions
           </h2>
           <div className="space-y-3">
@@ -169,7 +169,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {own && (
           <section className="bg-card rounded-2xl border border-border p-5">
-            <h3 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-3">
+            <h3 className="text-xs text-text-muted font-semibold mb-3">
               Own performance
             </h3>
             <p className="text-2xl font-bold text-foreground">
@@ -201,7 +201,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
         )}
         {seo && (
           <section className="bg-card rounded-2xl border border-border p-5">
-            <h3 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-3">
+            <h3 className="text-xs text-text-muted font-semibold mb-3">
               SEO
             </h3>
             <p className="text-2xl font-bold text-foreground">
@@ -224,7 +224,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
         )}
         {leads && (
           <section className="bg-card rounded-2xl border border-border p-5">
-            <h3 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-3">
+            <h3 className="text-xs text-text-muted font-semibold mb-3">
               Leads
             </h3>
             <p className="text-2xl font-bold text-foreground">
@@ -247,7 +247,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
       {/* Top competitor moves */}
       {digest.topCompetitorMoves.length > 0 && (
         <section className="bg-card rounded-2xl border border-border p-5">
-          <h2 className="text-xs uppercase tracking-[0.14em] text-text-muted mb-3 font-semibold">
+          <h2 className="text-xs text-text-muted mb-3 font-semibold">
             Top competitor moves
           </h2>
           <ul className="space-y-3">
@@ -277,7 +277,7 @@ function DigestView({ digest, withTasks }: { digest: WeeklyDigestRecord; withTas
       {/* Winning formats */}
       {digest.winningFormats.length > 0 && (
         <section className="bg-card rounded-2xl border border-border p-5">
-          <h2 className="text-xs uppercase tracking-[0.14em] text-text-muted mb-3 font-semibold">
+          <h2 className="text-xs text-text-muted mb-3 font-semibold">
             Formats winning across brands
           </h2>
           <ul className="space-y-3">

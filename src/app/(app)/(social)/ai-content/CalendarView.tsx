@@ -116,7 +116,7 @@ export function CalendarView({
             <div key={day.iso} className="flex flex-col gap-1.5">
               {/* Day header */}
               <div className="text-center mb-1">
-                <p className="text-[10px] uppercase tracking-wide text-text-muted">{day.dayLabel}</p>
+                <p className="text-[11px] text-text-muted">{day.dayLabel}</p>
                 <div
                   className={[
                     "mx-auto mt-0.5 flex size-6 items-center justify-center rounded-full text-xs font-medium",

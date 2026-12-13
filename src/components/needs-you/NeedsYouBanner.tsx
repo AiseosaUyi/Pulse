@@ -85,7 +85,7 @@ export function NeedsYouBanner({ status }: { status: SetupStatus }) {
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium text-foreground">{item.label}</span>
-                  <span className="text-[10px] uppercase tracking-wide text-text-muted px-1.5 py-0.5 rounded-full bg-sidebar border border-border/50">
+                  <span className="text-[11px] text-text-muted px-1.5 py-0.5 rounded-full bg-sidebar border border-border/50">
                     {KIND_LABEL[item.kind]}
                   </span>
                 </div>

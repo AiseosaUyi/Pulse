@@ -211,7 +211,7 @@ export function PlatformTabsClient({ posts, tenantSlug, reportsByPlatform, impor
       {historyOpen && platformSessions.length > 0 && (
         <div className="bg-sidebar/50 border border-border/40 rounded-2xl p-4">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Import history</p>
+            <p className="text-[11px] font-semibold text-text-muted">Import history</p>
             <button
               type="button"
               onClick={() => { setSelectedBatchId(null); }}

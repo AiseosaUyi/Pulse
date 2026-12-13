@@ -13,6 +13,7 @@ import type {
   TaskOccurrence,
   TeamPerson,
 } from "@/lib/types/tasks";
+import { humanize } from "@/lib/utils";
 
 interface BoardTabProps {
   occurrences: TaskOccurrence[];
@@ -183,7 +184,7 @@ export function BoardTab({ occurrences, people, onOpenTask }: BoardTabProps) {
               <div className="p-3.5 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Icon size={14} className={col.color} />
-                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  <span className="text-xs font-bold text-foreground">
                     {col.label}
                   </span>
                 </div>
@@ -206,18 +207,18 @@ export function BoardTab({ occurrences, people, onOpenTask }: BoardTabProps) {
                       className="p-3 rounded-xl border border-border bg-background hover:border-primary-500/50 hover:shadow-xs transition-all cursor-pointer space-y-2 select-none group"
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                        <span className="text-[11px] font-bold text-text-muted">
                           {occ.occursOn}
                         </span>
                         {occ.task?.priority && occ.task.priority !== "normal" && (
                           <span
-                            className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-full border ${
+                            className={`text-[11px] font-bold px-1.5 py-0.2 rounded-full border ${
                               occ.task.priority === "urgent"
                                 ? "bg-error-500/10 text-error-500 border-error-500/20"
                                 : "bg-warning-50 text-warning-500 border-warning-500/20"
                             }`}
                           >
-                            {occ.task.priority}
+                            {humanize(occ.task.priority)}
                           </span>
                         )}
                       </div>

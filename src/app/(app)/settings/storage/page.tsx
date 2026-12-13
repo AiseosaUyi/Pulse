@@ -34,7 +34,7 @@ export default async function StorageSettingsPage() {
       {/* Overall usage */}
       <div className="bg-card rounded-xl p-5 border border-border/50 mb-6">
         <div className="flex items-baseline justify-between mb-2">
-          <p className="text-xs uppercase tracking-wide text-text-muted font-semibold">
+          <p className="text-xs text-text-muted font-semibold">
             Total used
           </p>
           <p className="text-sm text-foreground">

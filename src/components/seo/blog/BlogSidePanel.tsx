@@ -175,7 +175,7 @@ export function BlogSidePanel({
 
           {/* Google SERP preview */}
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-text-muted font-semibold mb-2">
+            <p className="text-[11px] text-text-muted font-semibold mb-2">
               Google preview
             </p>
             <GoogleSerpPreview preview={preview} variant="full" />
@@ -184,7 +184,7 @@ export function BlogSidePanel({
           {/* FAQ preview (read-only) */}
           {faqs.length > 0 && (
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-text-muted font-semibold mb-2">
+              <p className="text-[11px] text-text-muted font-semibold mb-2">
                 FAQ section ({faqs.length} Q{faqs.length === 1 ? "" : "s"})
               </p>
               <ul className="space-y-2">
@@ -208,13 +208,13 @@ export function BlogSidePanel({
           {/* Outline */}
           {post.outline.length > 0 && (
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-text-muted font-semibold mb-2">
+              <p className="text-[11px] text-text-muted font-semibold mb-2">
                 Heading structure
               </p>
               <ul className="space-y-1.5">
                 {post.outline.map((item, i) => (
                   <li key={i} className="text-sm text-foreground">
-                    <span className="text-[10px] uppercase text-text-muted mr-2">
+                    <span className="text-[11px] text-text-muted mr-2">
                       H2
                     </span>
                     {item.heading}
@@ -228,7 +228,7 @@ export function BlogSidePanel({
           <div className="grid grid-cols-2 gap-3 text-xs">
             {post.secondaryKeywords.length > 0 && (
               <div className="col-span-2">
-                <p className="text-text-muted uppercase tracking-wide font-semibold mb-1">
+                <p className="text-text-muted font-semibold mb-1">
                   Secondary keywords
                 </p>
                 <div className="flex flex-wrap gap-1">
@@ -245,7 +245,7 @@ export function BlogSidePanel({
             )}
             {post.generationMeta && (
               <div className="col-span-2">
-                <p className="text-text-muted uppercase tracking-wide font-semibold mb-1">
+                <p className="text-text-muted font-semibold mb-1">
                   Generation
                 </p>
                 <p className="text-text-secondary">

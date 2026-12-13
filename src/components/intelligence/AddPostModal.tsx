@@ -68,7 +68,7 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
           <form action={handleSubmit} className="p-5 space-y-4">
             {/* Competitor */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5">
+              <label className="block text-xs font-semibold text-text-muted mb-1.5">
                 Competitor
               </label>
               <select
@@ -83,10 +83,10 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
               </select>
             </div>
 
-            {/* Platform + Content Type */}
+            {/* Platform + Content type */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5">
+                <label className="block text-xs font-semibold text-text-muted mb-1.5">
                   Platform
                 </label>
                 <select
@@ -102,8 +102,8 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5">
-                  Content Type
+                <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                  Content type
                 </label>
                 <select
                   name="contentType"
@@ -122,7 +122,7 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
 
             {/* Post URL */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5">
+              <label className="block text-xs font-semibold text-text-muted mb-1.5">
                 Post URL <span className="text-text-muted/50">(optional)</span>
               </label>
               <input
@@ -135,7 +135,7 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
 
             {/* Summary */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5">
+              <label className="block text-xs font-semibold text-text-muted mb-1.5">
                 Summary
               </label>
               <textarea
@@ -149,7 +149,7 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
 
             {/* Engagement Metrics */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5">
+              <label className="block text-xs font-semibold text-text-muted mb-1.5">
                 Engagement <span className="text-text-muted/50">(at least one required)</span>
               </label>
               <div className="grid grid-cols-4 gap-2">

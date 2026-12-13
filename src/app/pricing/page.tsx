@@ -109,7 +109,7 @@ export default function PricingPage() {
               }`}
             >
               {tier.highlight && (
-                <p className="text-xs font-bold uppercase tracking-widest text-primary-500 mb-4">
+                <p className="text-xs font-bold text-primary-500 mb-4">
                   Most popular
                 </p>
               )}

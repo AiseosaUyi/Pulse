@@ -126,7 +126,7 @@ export function WeeklyReviewBanner({
               {formatDate(latest.generatedAt)}
               {review?.confidence && (
                 <span
-                  className={`ml-2 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                  className={`ml-2 text-[11px] px-1.5 py-0.5 rounded ${
                     CONFIDENCE_TONE[review.confidence].cls
                   }`}
                 >
@@ -201,7 +201,7 @@ export function WeeklyReviewBanner({
                 emptyText="No obvious drags this week."
               />
               <div className="rounded-lg border border-primary-500/20 bg-primary-500/5 p-3">
-                <h3 className="text-[10px] uppercase tracking-wide text-primary-500 font-semibold mb-2 flex items-center gap-1">
+                <h3 className="text-[11px] text-primary-500 font-semibold mb-2 flex items-center gap-1">
                   <ArrowRight size={12} />
                   Next week focus
                 </h3>
@@ -239,7 +239,7 @@ function BreakdownCard({
 }) {
   return (
     <div className="rounded-lg border border-border p-3">
-      <h3 className="text-[10px] uppercase tracking-wide text-text-muted font-semibold mb-2 flex items-center gap-1">
+      <h3 className="text-[11px] text-text-muted font-semibold mb-2 flex items-center gap-1">
         {icon}
         {title}
       </h3>

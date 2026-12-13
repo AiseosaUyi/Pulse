@@ -225,7 +225,7 @@ export function DistributeDialog({
                         {FORMAT_LABELS[record.format]}
                       </h4>
                       <span
-                        className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${badge.tone}`}
+                        className={`text-[11px] px-1.5 py-0.5 rounded ${badge.tone}`}
                       >
                         {badge.label}
                       </span>

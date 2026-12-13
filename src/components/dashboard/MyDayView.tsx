@@ -19,7 +19,7 @@ import {
   Settings,
 } from "lucide-react";
 import { toast } from "@/components/ui/Toaster";
-import { cn } from "@/lib/utils";
+import { cn, humanize } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { OwnerChip } from "@/components/dashboard/OwnerChip";
 import { PriorityChip } from "@/components/dashboard/PriorityChip";
@@ -390,8 +390,8 @@ export function MyDayView({
                       {item.displayName && (
                         <span className="text-xs text-text-muted">@{item.handle}</span>
                       )}
-                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted">
-                        {item.platform}
+                      <span className="text-[11px] px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted">
+                        {humanize(item.platform)}
                       </span>
                       <span
                         className={cn(
@@ -576,8 +576,8 @@ export function MyDayView({
                       />
                       <span className="text-sm font-semibold text-foreground">{item.name}</span>
                       <span className="text-xs text-text-muted">@{item.handle}</span>
-                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted">
-                        {item.channel}: {item.contact}
+                      <span className="text-[11px] px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted">
+                        {humanize(item.channel)}: {item.contact}
                       </span>
                     </div>
 
@@ -592,7 +592,7 @@ export function MyDayView({
                   {/* Approved message text box with copy button */}
                   <div className="rounded-lg border border-border/50 bg-sidebar/50 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                      <span className="text-[11px] font-semibold text-text-muted">
                         Approved message to send:
                       </span>
                       <Button
@@ -681,7 +681,7 @@ export function MyDayView({
                       <span className="text-xs text-text-muted">@{item.handle}</span>
                       <span
                         className={cn(
-                          "text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full",
+                          "text-[11px] font-semibold px-2 py-0.5 rounded-full",
                           item.daysOverdue > 0
                             ? "bg-status-red/15 text-status-red border border-status-red/30"
                             : "bg-sidebar text-text-muted border border-border"
@@ -690,7 +690,7 @@ export function MyDayView({
                         {item.daysOverdue > 0 ? `${item.daysOverdue}d overdue` : "Due today"}
                       </span>
                       {item.isFinalAttempt && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-status-red text-white">
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-status-red text-white">
                           Final attempt
                         </span>
                       )}
@@ -859,8 +859,8 @@ export function MyDayView({
                       <PriorityChip priority={item.priority} />
                       <span className="text-sm font-semibold text-foreground">{item.name}</span>
                       <span className="text-xs text-text-muted">@{item.handle}</span>
-                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted">
-                        {item.status}
+                      <span className="text-[11px] px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted">
+                        {humanize(item.status)}
                       </span>
                     </div>
 

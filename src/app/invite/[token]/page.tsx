@@ -112,7 +112,7 @@ export default async function InvitePage({
           <div className="bg-card border border-white-200 rounded-2xl overflow-hidden">
             <div className="h-1.5 bg-gradient-to-r from-primary-600 to-primary-500" />
             <div className="p-8">
-              <p className="text-xs font-semibold tracking-wide uppercase text-primary-500 mb-2">
+              <p className="text-xs font-semibold text-primary-500 mb-2">
                 You&apos;re invited
               </p>
               <h2
@@ -143,7 +143,7 @@ export default async function InvitePage({
                   <Mail size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-gray-500 leading-none mb-1">
+                  <p className="text-[11px] font-semibold text-gray-500 leading-none mb-1">
                     Joining as
                   </p>
                   <p className="text-sm text-gray-1100 truncate [font-family:'Satoshi-500',var(--font-sans)]">

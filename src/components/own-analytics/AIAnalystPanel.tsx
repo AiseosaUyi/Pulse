@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { generateAnalyticsReport } from "@/lib/actions/analytics-import";
 import type { OwnPostMetric } from "@/lib/types/own-metrics";
 import type { ImportablePost } from "@/lib/actions/analytics-import";
+import { humanize } from "@/lib/utils";
 
 interface GrowthAction {
   title: string;
@@ -188,14 +189,14 @@ export function AIAnalystPanel({ tenantSlug, platform, posts, initialReport }: P
                   {/* Projections */}
                   {projections && (
                     <div>
-                      <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-3">12-month outlook</p>
+                      <p className="text-[11px] font-semibold text-text-muted mb-3">12-month outlook</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
                         <div className="p-3 rounded-xl bg-sidebar/50 border border-border/40">
-                          <p className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1">Cadence only</p>
+                          <p className="text-[11px] font-semibold text-text-muted mb-1">Cadence only</p>
                           <p className="text-[12px] font-semibold text-foreground">{projections.conservative}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-primary-500/5 border border-primary-500/20">
-                          <p className="text-[10px] font-semibold text-primary-500 uppercase tracking-wider mb-1">With a breakout Reel</p>
+                          <p className="text-[11px] font-semibold text-primary-500 mb-1">With a breakout Reel</p>
                           <p className="text-[12px] font-semibold text-foreground">{projections.withViralMoment}</p>
                         </div>
                       </div>
@@ -220,7 +221,7 @@ export function AIAnalystPanel({ tenantSlug, platform, posts, initialReport }: P
 
                   {report.recommendations.length > 0 && (
                     <div>
-                      <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-3">Recommendations</p>
+                      <p className="text-[11px] font-semibold text-text-muted mb-3">Recommendations</p>
                       <div className="space-y-2">
                         {report.recommendations.map((r, i) => (
                           <div key={i} className="flex gap-3 p-3 rounded-xl bg-sidebar/50 border border-border/40">
@@ -239,11 +240,11 @@ export function AIAnalystPanel({ tenantSlug, platform, posts, initialReport }: P
 
                   {contentInsights.length > 0 && (
                     <div>
-                      <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-3">By content type</p>
+                      <p className="text-[11px] font-semibold text-text-muted mb-3">By content type</p>
                       <div className="space-y-2">
                         {contentInsights.map((c, i) => (
                           <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-sidebar/50 border border-border/40">
-                            <span className="shrink-0 w-28 text-[10px] font-semibold text-text-muted uppercase bg-border/30 px-1.5 py-0.5 rounded mt-0.5 leading-tight">{c.type}</span>
+                            <span className="shrink-0 w-28 text-[11px] font-semibold text-text-muted bg-border/30 px-1.5 py-0.5 rounded mt-0.5 leading-tight">{humanize(c.type)}</span>
                             <div className="min-w-0">
                               <p className="text-[11px] text-foreground leading-relaxed">{c.verdict}</p>
                               <p className="text-[10px] text-text-muted mt-0.5">{c.count} posts</p>
@@ -289,11 +290,11 @@ export function AIAnalystPanel({ tenantSlug, platform, posts, initialReport }: P
                 <div className="px-5 py-5 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-4 rounded-xl bg-sidebar/50 border border-border/40">
-                      <p className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">Current pace</p>
+                      <p className="text-[11px] font-semibold text-text-muted mb-1.5">Current pace</p>
                       <p className="text-sm font-semibold text-foreground">{frequencyVerdict.current}</p>
                     </div>
                     <div className="p-4 rounded-xl bg-primary-500/5 border border-primary-500/20">
-                      <p className="text-[10px] font-semibold text-primary-500 uppercase tracking-wider mb-1.5">Recommended</p>
+                      <p className="text-[11px] font-semibold text-primary-500 mb-1.5">Recommended</p>
                       <p className="text-sm font-semibold text-foreground">{frequencyVerdict.recommended}</p>
                     </div>
                   </div>

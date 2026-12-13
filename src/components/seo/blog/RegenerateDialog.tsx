@@ -36,6 +36,7 @@ import type {
   BlogScoreIssue,
   RegenerationState,
 } from "@/lib/types/blog-posts";
+import { humanize } from "@/lib/utils";
 
 function buildAiSuggestionsBlock(issues: BlogScoreIssue[]): string {
   if (issues.length === 0) return "";
@@ -248,7 +249,7 @@ export function RegenerateDialog({
           {/* Current score */}
           <div className="flex items-center justify-between rounded-lg border border-border bg-sidebar/40 p-3">
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">
+              <p className="text-[11px] text-text-muted font-semibold">
                 Current score
               </p>
               <p className="text-foreground font-semibold text-xl">
@@ -257,7 +258,7 @@ export function RegenerateDialog({
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">
+              <p className="text-[11px] text-text-muted font-semibold">
                 Target
               </p>
               <p className="text-status-green font-semibold text-xl">90+</p>
@@ -444,7 +445,7 @@ function Stat({
           : "text-foreground";
   return (
     <div className="rounded-lg border border-border p-2">
-      <p className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">
+      <p className="text-[11px] text-text-muted font-semibold">
         {label}
       </p>
       <p className={`text-sm font-semibold mt-0.5 ${color}`}>{value}</p>
@@ -495,7 +496,7 @@ function RejectedPanel({
 
       {issues.length > 0 && (
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-text-muted font-semibold mb-2">
+          <p className="text-[11px] text-text-muted font-semibold mb-2">
             What held it back
           </p>
           <ul className="space-y-1.5">
@@ -505,7 +506,7 @@ function RejectedPanel({
                 className="rounded-md border border-border p-2.5 text-xs text-foreground"
               >
                 <span
-                  className={`text-[9px] uppercase font-semibold mr-1.5 px-1 py-0.5 rounded ${
+                  className={`text-[11px] font-semibold mr-1.5 px-1 py-0.5 rounded ${
                     iss.severity === "high"
                       ? "bg-status-red/15 text-status-red"
                       : iss.severity === "med"
@@ -513,7 +514,7 @@ function RejectedPanel({
                         : "bg-sidebar text-text-muted"
                   }`}
                 >
-                  {iss.severity}
+                  {humanize(iss.severity)}
                 </span>
                 {iss.message}
               </li>
