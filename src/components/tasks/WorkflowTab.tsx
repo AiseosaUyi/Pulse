@@ -243,6 +243,7 @@ export function WorkflowTab({
       {items.length === 0 && (
         <EmptyState
           icon={Columns3}
+          illustration="tasks"
           title="No one-off tasks on the board yet"
           description="Create a task with a due date and it starts in To do. Move it along as work happens; tasks that need approval stop at In review until an approver says yes."
           action={onCreateTask ? { label: "Create a task", onClick: onCreateTask } : undefined}

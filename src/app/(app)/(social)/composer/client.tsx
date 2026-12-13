@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { CalendarClock, ChevronDown, Copy, FileText, Loader2, Send, Trash2 } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { ChevronDown, Copy, FileText, Loader2, Trash2 } from "lucide-react";
 import { VoiceMicButton } from "@/components/ui/VoiceMicButton";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/Toaster";
 import { cn } from "@/lib/utils";
 import { generateDraft, deleteDraft, type SocialDraft } from "@/lib/actions/compose";
-import { schedulePost, publishNow } from "@/lib/actions/schedule";
 import type { ComposeMode } from "@/lib/ai/compose-take";
 import {
   XIcon,
@@ -97,11 +96,6 @@ function CharCount({ text, limit }: { text: string; limit: number }) {
   );
 }
 
-function minScheduleTime(): string {
-  const d = new Date(Date.now() + 5 * 60 * 1000);
-  return d.toISOString().slice(0, 16);
-}
-
 function DraftRow({
   draft,
   onOpen,
@@ -150,13 +144,11 @@ export function Composer({
   tenantSlug,
   initialAngle,
   initialDate: initialDateProp,
-  hasConnections = true,
   initialDrafts = [],
 }: {
   tenantSlug: string;
   initialAngle?: string;
   initialDate?: string;
-  hasConnections?: boolean;
   initialDrafts?: SocialDraft[];
 }) {
   const [mode, setMode] = useState<ComposeMode>("original");
@@ -165,22 +157,12 @@ export function Composer({
   const [variants, setVariants] = useState<DraftVariants | null>(null);
   const [pending, startTransition] = useTransition();
   const [expandedPlatforms, setExpandedPlatforms] = useState<Set<Platform>>(new Set());
-  // Open by default when nothing is connected, so the "connect accounts" step is visible.
-  const [otherOpen, setOtherOpen] = useState(!hasConnections);
+  const [otherOpen, setOtherOpen] = useState(false);
   const [mobilePlatform, setMobilePlatform] = useState<Platform>("x");
-  const [schedulingPlatform, setSchedulingPlatform] = useState<Platform | null>(null);
-  const [scheduleTime, setScheduleTime] = useState("");
-  const [scheduleLoading, setScheduleLoading] = useState(false);
   const [drafts, setDrafts] = useState<SocialDraft[]>(initialDrafts);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const xTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [activeDate, setActiveDate] = useState<string | undefined>(initialDateProp);
-
-  useEffect(() => {
-    if (initialDateProp) {
-      setScheduleTime(initialDateProp + "T09:00");
-    }
-  }, [initialDateProp]);
 
   function splitInput(raw: string): { sourceUrl?: string; angle?: string } {
     const trimmed = raw.trim();
@@ -299,39 +281,6 @@ export function Composer({
     const rest = match ? text.slice(match[0].length).trimStart() : "";
     updateVariant("x", rest ? `${hook} ${rest}` : hook);
     requestAnimationFrame(() => xTextareaRef.current?.focus());
-  }
-
-  function openScheduler(platform: Platform) {
-    setSchedulingPlatform(platform);
-    if (!scheduleTime) setScheduleTime(minScheduleTime());
-  }
-
-  async function handleSchedule(platform: Platform) {
-    if (!variants) return;
-    const content = variants[platform];
-    if (!content) { toast.error("No content to schedule."); return; }
-    if (!scheduleTime) { toast.error("Pick a time first."); return; }
-    setScheduleLoading(true);
-    const res = await schedulePost({
-      platform,
-      content,
-      scheduledFor: new Date(scheduleTime).toISOString(),
-    });
-    setScheduleLoading(false);
-    if (res.error) { toast.error(res.error); return; }
-    toast.success("Post scheduled! View it in Schedule.");
-    setSchedulingPlatform(null);
-  }
-
-  async function handlePostNow(platform: Platform) {
-    if (!variants) return;
-    const content = variants[platform];
-    if (!content) { toast.error("No content to post."); return; }
-    setScheduleLoading(true);
-    const res = await publishNow({ platform, content });
-    setScheduleLoading(false);
-    if (res.error) { toast.error(res.error); return; }
-    toast.success("Post queued for immediate publishing.");
   }
 
   async function handleCopy(platform: Platform) {
@@ -600,40 +549,11 @@ export function Composer({
             <div className="mt-3 flex items-center justify-between border-t border-white-200 pt-3">
               <CharCount text={variants[mobilePlatform]} limit={PLATFORM_LIMIT[mobilePlatform]} />
               <div className="flex items-center gap-2">
-                {mobilePlatform !== "x" && (
-                  <Button type="button" size="sm" variant="tertiary" onClick={() => openScheduler(mobilePlatform)}>
-                    <CalendarClock size={13} /> Schedule
-                  </Button>
-                )}
                 <Button type="button" size="sm" onClick={() => handleCopy(mobilePlatform)}>
                   <Copy /> Copy
                 </Button>
               </div>
             </div>
-            {schedulingPlatform === mobilePlatform && mobilePlatform !== "x" && (
-              <div className="mt-3 flex flex-col gap-2 border-t border-white-200 pt-3">
-                <label className="text-xs text-gray-1000">Schedule for</label>
-                <input
-                  type="datetime-local"
-                  min={minScheduleTime()}
-                  value={scheduleTime}
-                  onChange={(e) => setScheduleTime(e.target.value)}
-                  className="rounded-xl border border-white-200 bg-card px-3 py-2 text-sm text-gray-1200 outline-none focus-visible:ring-[3px] focus-visible:ring-blue-500/30"
-                />
-                <div className="flex gap-2">
-                  <Button type="button" size="sm" onClick={() => handleSchedule(mobilePlatform)} disabled={scheduleLoading}>
-                    {scheduleLoading ? <Loader2 size={13} className="animate-spin" /> : <CalendarClock size={13} />}
-                    {scheduleLoading ? "Scheduling…" : "Schedule"}
-                  </Button>
-                  <Button type="button" size="sm" variant="tertiary" onClick={() => handlePostNow(mobilePlatform)} disabled={scheduleLoading}>
-                    <Send size={13} /> Post now
-                  </Button>
-                  <button type="button" onClick={() => setSchedulingPlatform(null)} className="ml-auto text-xs text-gray-1000 hover:text-gray-1200">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* ── DESKTOP: X primary + "Other platforms" accordion ── */}
@@ -674,7 +594,7 @@ export function Composer({
                 </div>
               )}
               <div className="mt-3 flex items-center justify-between border-t border-white-200 pt-3">
-                <span className="text-xs text-gray-1000">Direct X publishing coming soon</span>
+                <span className="text-xs text-gray-1000">Copy it, then post it from X.</span>
                 <Button type="button" size="sm" variant="tertiary" onClick={() => handleCopy("x")}>
                   <Copy size={13} /> Copy for X
                 </Button>
@@ -694,24 +614,12 @@ export function Composer({
                     otherOpen && "rotate-180"
                   )}
                 />
-                Schedule to other platforms
+                Drafts for other platforms
               </button>
 
               {otherOpen && (
                 <div className="mt-3 flex flex-col gap-2">
-                  {!hasConnections && (
-                    <div className="rounded-xl border border-border bg-card p-4 text-center">
-                      <p className="text-sm font-medium text-foreground mb-1">Connect your accounts to schedule</p>
-                      <p className="text-xs text-text-muted mb-3">Link LinkedIn, Instagram, TikTok, or YouTube to start posting.</p>
-                      <a
-                        href="/settings/social-publishing"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-primary-500 px-4 py-2 text-xs font-medium text-white hover:bg-primary-600 transition-colors"
-                      >
-                        Connect accounts →
-                      </a>
-                    </div>
-                  )}
-                  {hasConnections && (
+                  {(
                     <>
                       <div className="flex flex-wrap gap-2">
                         {SECONDARY_PLATFORMS.map((p) => {
@@ -764,40 +672,10 @@ export function Composer({
                               aria-label={`${PLATFORM_LABEL[p]} draft`}
                             />
                             <div className="mt-3 flex items-center justify-end gap-2 border-t border-white-200 pt-3">
-                              <Button type="button" size="sm" variant="tertiary" onClick={() => openScheduler(p)}>
-                                <CalendarClock size={13} /> Schedule
-                              </Button>
-                              <Button type="button" size="sm" variant="tertiary" onClick={() => handlePostNow(p)} disabled={scheduleLoading}>
-                                <Send size={13} /> Post now
-                              </Button>
                               <Button type="button" size="sm" onClick={() => handleCopy(p)}>
                                 <Copy /> Copy
                               </Button>
                             </div>
-                            {schedulingPlatform === p && (
-                              <div className="mt-3 flex flex-col gap-2 border-t border-white-200 pt-3">
-                                <label className="text-xs text-gray-1000">Schedule for</label>
-                                <input
-                                  type="datetime-local"
-                                  min={minScheduleTime()}
-                                  value={scheduleTime}
-                                  onChange={(e) => setScheduleTime(e.target.value)}
-                                  className="rounded-xl border border-white-200 bg-card px-3 py-2 text-sm text-gray-1200 outline-none focus-visible:ring-[3px] focus-visible:ring-blue-500/30"
-                                />
-                                <div className="flex gap-2">
-                                  <Button type="button" size="sm" onClick={() => handleSchedule(p)} disabled={scheduleLoading}>
-                                    {scheduleLoading ? <Loader2 size={13} className="animate-spin" /> : <CalendarClock size={13} />}
-                                    {scheduleLoading ? "Scheduling…" : "Schedule"}
-                                  </Button>
-                                  <Button type="button" size="sm" variant="tertiary" onClick={() => handlePostNow(p)} disabled={scheduleLoading}>
-                                    <Send size={13} /> Post now
-                                  </Button>
-                                  <button type="button" onClick={() => setSchedulingPlatform(null)} className="ml-auto text-xs text-gray-1000 hover:text-gray-1200">
-                                    Cancel
-                                  </button>
-                                </div>
-                              </div>
-                            )}
                           </div>
                         );
                       })}

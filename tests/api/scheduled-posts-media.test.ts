@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as contextLib from "@/lib/api/context";
 import * as mediaLib from "@/lib/storage/remote-media";
-import * as qstash from "@/lib/qstash";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 vi.mock("@/lib/api/context", () => ({ requireApiContext: vi.fn(), getClientIp: vi.fn() }));
@@ -15,11 +14,6 @@ vi.mock("@/lib/storage/remote-media", async (orig) => {
   const actual = await orig<typeof import("@/lib/storage/remote-media")>();
   return { ...actual, importPostMedia: vi.fn() };
 });
-vi.mock("@/lib/qstash", () => ({
-  enqueueAt: vi.fn(async () => "msg-1"),
-  isQStashConfigured: vi.fn(() => true),
-  QSTASH_MAX_DELAY_DAYS: 7,
-}));
 vi.mock("@/lib/integrations/platform-oauth", () => ({ appUrl: (p: string) => `https://pulse.test${p}` }));
 
 import { GET, POST } from "@/app/api/v1/scheduled-posts/route";
@@ -97,7 +91,7 @@ describe("POST /api/v1/scheduled-posts mediaUrls", () => {
     vi.mocked(mediaLib.importPostMedia).mockResolvedValue([KEY]);
   });
 
-  it("stores imported media and schedules an Instagram post through qstash-publish", async () => {
+  it("stores imported media and plans an Instagram post for its time", async () => {
     const { admin, inserts } = makeAdmin({ connected: true });
     useAdmin(admin);
     const res = await post({ platform: "instagram", content: "Hi", schedule: true, scheduledFor: future, mediaUrls: ["https://cdn.example.com/a.png"] });
@@ -107,7 +101,6 @@ describe("POST /api/v1/scheduled-posts mediaUrls", () => {
     expect(inserts[0].status).toBe("scheduled");
     expect(json.data.mediaUrls).toEqual([`https://media.example.com/${KEY}`]);
     expect(mediaLib.importPostMedia).toHaveBeenCalledWith("test-tenant", ["https://cdn.example.com/a.png"]);
-    expect(vi.mocked(qstash.enqueueAt).mock.calls[0][0].url).toBe("https://pulse.test/api/webhooks/qstash-publish");
   });
 
   it("keeps an Instagram post without media as a draft", async () => {
@@ -118,7 +111,6 @@ describe("POST /api/v1/scheduled-posts mediaUrls", () => {
     expect(inserts[0].status).toBe("draft");
     expect(inserts[0].media_paths).toEqual([]);
     expect(mediaLib.importPostMedia).not.toHaveBeenCalled();
-    expect(qstash.enqueueAt).not.toHaveBeenCalled();
   });
 
   it("rejects non-https and private URLs before fetching", async () => {
@@ -184,18 +176,17 @@ describe("GET /api/v1/scheduled-posts", () => {
   });
 });
 
-describe("POST /api/v1/scheduled-posts connection check", () => {
+describe("POST /api/v1/scheduled-posts without a connected account", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(mediaLib.importPostMedia).mockResolvedValue([KEY]);
   });
 
-  it("keeps a post as a draft when the platform is not connected", async () => {
+  it("still plans the post: Pulse never posts, a person posts it by hand", async () => {
     const { admin, inserts } = makeAdmin({ connected: false });
     useAdmin(admin);
     const res = await post({ platform: "instagram", content: "Hi", schedule: true, scheduledFor: future, mediaUrls: ["https://cdn.example.com/a.png"] });
     expect(res.status).toBe(201);
-    expect(inserts[0].status).toBe("draft");
-    expect(qstash.enqueueAt).not.toHaveBeenCalled();
+    expect(inserts[0].status).toBe("scheduled");
   });
 });

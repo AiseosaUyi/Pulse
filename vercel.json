@@ -51,10 +51,6 @@
       "schedule": "0 8 * * *"
     },
     {
-      "path": "/api/cron/composio-sync-insights",
-      "schedule": "0 9 * * *"
-    },
-    {
       "path": "/api/cron/ga4-sync",
       "schedule": "0 10 * * *"
     },
@@ -75,22 +71,6 @@
       "schedule": "0 12 * * *"
     },
     {
-      "path": "/api/cron/cadence-digest",
-      "schedule": "0 20 * * *"
-    },
-    {
-      "path": "/api/cron/platform-token-health",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/cron/schedule-flush",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/sync-post-metrics",
-      "schedule": "0 14 * * *"
-    },
-    {
       "path": "/api/cron/sync-ad-structure",
       "schedule": "30 4 * * *"
     },
@@ -109,10 +89,6 @@
     {
       "path": "/api/cron/detect-creative-fatigue",
       "schedule": "45 * * * *"
-    },
-    {
-      "path": "/api/cron/apify-x-sync",
-      "schedule": "0 6,12,18,22 * * *"
     },
     {
       "path": "/api/cron/weekly-email",

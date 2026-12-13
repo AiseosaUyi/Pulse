@@ -26,10 +26,9 @@ describe("settings sections", () => {
 
   it("hides pages of switched-off features", () => {
     const out = tabs(visibleSettings("startup", "owner", { intel: false, video: false }));
-    expect(out).not.toContain("/settings/x-listening");
     expect(out).not.toContain("/settings/trend-scouts");
     expect(out).not.toContain("/settings/content-engine");
-    expect(out).toContain("/settings/social-publishing");
+    expect(out).toContain("/settings/integrations");
   });
 
   it("support only sees Account", () => {

@@ -2,15 +2,7 @@ import type {
   SEOMetric,
   KeywordRanking,
   KeywordDifficulty,
-  KeywordGroup,
-  TopicalCluster,
-  ContentScoreBreakdown,
 } from "@/lib/types/seo";
-import {
-  mockKeywordGroups,
-  mockTopicalClusters,
-  mockContentScores,
-} from "@/lib/data/mock-seo";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -299,22 +291,4 @@ export function deriveSEOMetrics(keywords: KeywordRanking[]): SEOMetric[] {
 export async function getSEOMetrics(tenantSlug: string): Promise<SEOMetric[]> {
   const keywords = await getKeywordRankings(tenantSlug);
   return deriveSEOMetrics(keywords);
-}
-
-// ─── Still-mock helpers ───────────────────────────────────────
-// Keyword clustering UI + content score breakdown aren't backed by
-// real tables yet. Kept as mock fallbacks to avoid breaking the
-// dashboard pages that consume them. Migrate when their consuming
-// features get real data.
-
-export async function getKeywordGroups(tenantSlug: string): Promise<KeywordGroup[]> {
-  return mockKeywordGroups[tenantSlug] ?? mockKeywordGroups.gruve;
-}
-
-export async function getTopicalClusters(tenantSlug: string): Promise<TopicalCluster[]> {
-  return mockTopicalClusters[tenantSlug] ?? mockTopicalClusters.gruve;
-}
-
-export async function getContentScore(postId: string): Promise<ContentScoreBreakdown | null> {
-  return mockContentScores[postId] ?? null;
 }

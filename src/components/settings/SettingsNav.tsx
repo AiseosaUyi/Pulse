@@ -68,12 +68,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Content",
     icon: PenLine,
     tabs: [
-      { label: "Social accounts", href: "/settings/social-publishing" },
-      { label: "Posting rhythm", href: "/settings/cadence", feature: "composer" },
       { label: "Video formats", href: "/settings/content-engine", surfaces: ["startup"], feature: "video" },
       { label: "Topic calendar", href: "/settings/content-calendar", feature: "content_calendar" },
-      { label: "X listening", href: "/settings/x-listening", feature: "intel" },
-      { label: "Trend scouts", href: "/settings/trend-scouts", surfaces: ["startup"], feature: "intel" },
+      { label: "Trends", href: "/settings/trend-scouts", surfaces: ["startup"], feature: "intel" },
     ],
   },
   {

@@ -1,6 +1,7 @@
 import { getCurrentTenant } from "@/lib/auth";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Sparkles, TrendingUp, Target, Search, Users, Zap } from "lucide-react";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getLatestDigest } from "@/lib/services/insights";
 import { GenerateDigestButton, EmailMeButton, ReportActionTask } from "./client";
 import { reportActionsWithTasks } from "@/lib/actions/weekly-report-tasks";
@@ -80,15 +81,12 @@ export default async function WeeklyReportPage() {
 
 function EmptyDigest() {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-      <Sparkles size={24} className="mx-auto text-text-muted mb-3" />
-      <h3 className="text-foreground font-semibold mb-1">No weekly digest yet</h3>
-      <p className="text-text-muted text-sm max-w-md mx-auto">
-        Click &quot;Make this week&apos;s report&quot; to pull together this week&apos;s intel,
-        trends, own-post metrics, SEO, and leads into a strategic brief with
-        3–5 priority actions.
-      </p>
-    </div>
+    <EmptyState
+      icon={Sparkles}
+      illustration="analytics"
+      title="No weekly report yet"
+      description={<>Click &quot;Make this week&apos;s report&quot; to pull this week&apos;s intel, trends, post results, SEO and leads into one brief with 3 to 5 things to do next.</>}
+    />
   );
 }
 

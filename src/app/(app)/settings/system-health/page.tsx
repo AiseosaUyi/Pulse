@@ -4,7 +4,6 @@ import { getCurrentUser, getCurrentTenant } from "@/lib/auth";
 import { getCronHealth, type CronHealthState } from "@/lib/services/system-health";
 import { SettingsPageHeading } from "../_shared";
 import { isR2Configured } from "@/lib/storage/r2";
-import { isQStashConfigured } from "@/lib/qstash";
 import { isPerplexityConfigured } from "@/lib/integrations/ai-visibility";
 import { isApifyConfigured } from "@/lib/integrations/apify";
 import { isScraperApiConfigured } from "@/lib/scrape/scraping-api";
@@ -90,19 +89,14 @@ export default async function SystemHealthPage() {
       configured: isR2Configured(),
     },
     {
-      label: "QStash scheduling",
-      whatBreaks: "Scheduled posts never actually publish at their scheduled time",
-      configured: isQStashConfigured(),
-    },
-    {
       label: "Perplexity (AI-search visibility)",
       whatBreaks: "AI-search citation tracking (GEO/AEO) can't run",
       configured: isPerplexityConfigured(),
     },
     {
-      label: "Apify (TikTok/Instagram scraping)",
+      label: "Apify (event and lead scraping)",
       whatBreaks:
-        "Trend scouting and X-listening sync for those platforms silently no-op",
+        "Ticketing-platform lead scraping and the paid search fallback are skipped. Daily trends don't need it.",
       configured: isApifyConfigured(),
     },
     {

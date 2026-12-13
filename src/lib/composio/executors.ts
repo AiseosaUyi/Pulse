@@ -182,65 +182,6 @@ export async function markInstagramConversationSeen(
   await exec("INSTAGRAM_MARK_SEEN", conn, { recipient_id: recipientId });
 }
 
-export async function publishInstagramSinglePost(
-  conn: ResolvedConnection,
-  params: {
-    mediaUrl: string;
-    caption?: string;
-    mediaType: "image" | "video" | "reel";
-  }
-): Promise<{ mediaId: string }> {
-  // Step 1: create container
-  const containerArgs: Record<string, unknown> = { caption: params.caption };
-  if (params.mediaType === "image") {
-    containerArgs.image_url = params.mediaUrl;
-  } else {
-    containerArgs.media_type = params.mediaType === "reel" ? "REELS" : "VIDEO";
-    containerArgs.video_url = params.mediaUrl;
-  }
-  const created = (await exec(
-    "INSTAGRAM_POST_IG_USER_MEDIA",
-    conn,
-    containerArgs
-  )) as { data?: { id?: string } };
-  const containerId = created.data?.id;
-  if (!containerId) throw new Error("Container creation returned no id");
-
-  // Step 2: publish
-  const published = (await exec("INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH", conn, {
-    creation_id: containerId,
-  })) as { data?: { id?: string } };
-  return { mediaId: published.data?.id ?? containerId };
-}
-
-export async function getInstagramMediaInsights(
-  conn: ResolvedConnection,
-  mediaId: string
-): Promise<{
-  reach?: number;
-  impressions?: number;
-  likes?: number;
-  comments?: number;
-  shares?: number;
-  saves?: number;
-}> {
-  const data = (await exec("INSTAGRAM_GET_IG_MEDIA_INSIGHTS", conn, {
-    ig_media_id: mediaId,
-  })) as { data?: Array<{ name: string; values: Array<{ value: number }> }> };
-  const out: Record<string, number> = {};
-  for (const m of data.data ?? []) {
-    out[m.name] = m.values?.[0]?.value ?? 0;
-  }
-  return {
-    reach: out.reach,
-    impressions: out.impressions,
-    likes: out.likes,
-    comments: out.comments,
-    shares: out.shares,
-    saves: out.saved,
-  };
-}
-
 export async function getInstagramUserInfo(
   conn: ResolvedConnection
 ): Promise<{ id: string; username: string; name?: string }> {
@@ -256,31 +197,6 @@ export async function getInstagramUserInfo(
 
 // ───────────────────────────── LinkedIn ──────────────────────────────
 
-export async function publishLinkedInTextPost(
-  conn: ResolvedConnection,
-  text: string
-): Promise<{ postUrn: string }> {
-  const data = (await exec("LINKEDIN_CREATE_LINKED_IN_POST", conn, {
-    commentary: text,
-    visibility: "PUBLIC",
-    lifecycleState: "PUBLISHED",
-  })) as { data?: { id?: string } };
-  return { postUrn: data.data?.id ?? "" };
-}
-
-export async function publishLinkedInArticleShare(
-  conn: ResolvedConnection,
-  url: string,
-  commentary?: string
-): Promise<{ postUrn: string }> {
-  const data = (await exec("LINKEDIN_CREATE_ARTICLE_OR_URL_SHARE", conn, {
-    article_url: url,
-    commentary: commentary ?? "",
-    visibility: "PUBLIC",
-  })) as { data?: { id?: string } };
-  return { postUrn: data.data?.id ?? "" };
-}
-
 export async function commentOnLinkedInPost(
   conn: ResolvedConnection,
   postUrn: string,
@@ -291,26 +207,6 @@ export async function commentOnLinkedInPost(
     message,
   })) as { data?: { id?: string } };
   return { commentUrn: data.data?.id ?? "" };
-}
-
-export async function getLinkedInShareStats(
-  conn: ResolvedConnection,
-  postUrn: string
-): Promise<{ likes?: number; comments?: number; shares?: number }> {
-  const data = (await exec("LINKEDIN_GET_SHARE_STATS", conn, {
-    post_urn: postUrn,
-  })) as {
-    data?: {
-      likeCount?: number;
-      commentCount?: number;
-      shareCount?: number;
-    };
-  };
-  return {
-    likes: data.data?.likeCount,
-    comments: data.data?.commentCount,
-    shares: data.data?.shareCount,
-  };
 }
 
 export async function getLinkedInProfile(
@@ -331,43 +227,6 @@ export async function getLinkedInProfile(
 }
 
 // ────────────────────────────── TikTok ───────────────────────────────
-
-export async function publishTikTokVideo(
-  conn: ResolvedConnection,
-  params: { videoUrl: string; caption?: string }
-): Promise<{ publishId: string }> {
-  const uploaded = (await exec("TIKTOK_UPLOAD_VIDEO", conn, {
-    video_url: params.videoUrl,
-    title: params.caption ?? "",
-  })) as { data?: { publish_id?: string; video_id?: string } };
-  const publishId =
-    uploaded.data?.publish_id ?? uploaded.data?.video_id ?? "";
-  if (!publishId) throw new Error("TikTok upload returned no publish id");
-
-  // Some flows require an explicit publish call after upload.
-  await exec("TIKTOK_PUBLISH_VIDEO", conn, {
-    publish_id: publishId,
-    title: params.caption ?? "",
-  }).catch(() => {
-    // If TIKTOK_PUBLISH_VIDEO isn't needed (auto-published), swallow.
-  });
-
-  return { publishId };
-}
-
-export async function getTikTokPublishStatus(
-  conn: ResolvedConnection,
-  publishId: string
-): Promise<{ status: string; videoId?: string; error?: string }> {
-  const data = (await exec("TIKTOK_FETCH_PUBLISH_STATUS", conn, {
-    publish_id: publishId,
-  })) as { data?: { status?: string; video_id?: string; error?: string } };
-  return {
-    status: data.data?.status ?? "unknown",
-    videoId: data.data?.video_id,
-    error: data.data?.error,
-  };
-}
 
 export async function getTikTokUserBasicInfo(
   conn: ResolvedConnection
@@ -391,46 +250,4 @@ export async function getTikTokUserBasicInfo(
     username: data.data?.username,
     followerCount: data.data?.follower_count,
   };
-}
-
-export async function listTikTokVideos(
-  conn: ResolvedConnection,
-  limit = 20
-): Promise<
-  Array<{
-    id: string;
-    title?: string;
-    viewCount?: number;
-    likeCount?: number;
-    commentCount?: number;
-    shareCount?: number;
-    createTime?: string;
-  }>
-> {
-  const data = (await exec("TIKTOK_LIST_VIDEOS", conn, {
-    max_count: limit,
-  })) as {
-    data?: {
-      videos?: Array<{
-        id: string;
-        title?: string;
-        view_count?: number;
-        like_count?: number;
-        comment_count?: number;
-        share_count?: number;
-        create_time?: number;
-      }>;
-    };
-  };
-  return (data.data?.videos ?? []).map((v) => ({
-    id: v.id,
-    title: v.title,
-    viewCount: v.view_count,
-    likeCount: v.like_count,
-    commentCount: v.comment_count,
-    shareCount: v.share_count,
-    createTime: v.create_time
-      ? new Date(v.create_time * 1000).toISOString()
-      : undefined,
-  }));
 }

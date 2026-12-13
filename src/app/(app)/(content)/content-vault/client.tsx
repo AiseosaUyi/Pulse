@@ -86,6 +86,7 @@ export function VaultClient({ tenantSlug, saved, trends }: Props) {
                 <EmptyState
                   compact
                   icon={Bookmark}
+                  illustration="vault"
                   title="Your vault is empty"
                   description="Paste a TikTok, Instagram or YouTube link above to save it with its caption and hook. Posts you like from the Intel feed can be saved here too."
                   action={{ label: "Find posts in the Intel feed", href: "/intel-feed" }}

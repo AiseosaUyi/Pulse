@@ -70,8 +70,15 @@ describe("simple sidebar", () => {
     for (const h of [
       "/dashboard", "/tasks", "/own-analytics", "/leads", "/autopilot", "/conversations", "/intel-feed",
       "/seo-tracker", "/composer", "/ai-content", "/content-vault", "/video", "/content-calendar",
-      "/schedule", "/broadcasts", "/post-history", "/platform-score", "/ads-tracker",
+      "/ads-tracker",
     ]) expect(all.has(h), h).toBe(true);
+  });
+
+  it("removed pages are gone from the nav", () => {
+    const all = new Set([...hrefs(navGroupsForAccountType("startup")), ...hrefs(navGroupsForAccountType("individual"))]);
+    for (const h of ["/schedule", "/broadcasts", "/post-history", "/platform-score", "/today", "/engage"]) {
+      expect(all.has(h), h).toBe(false);
+    }
   });
 
   it("a job with one tool left becomes a plain link to it", () => {

@@ -6,7 +6,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mintApprovalToken, approvalTokenTtlMs } from "@/lib/approvals/token";
-import { enqueueAt, enqueueNow, isQStashConfigured, QSTASH_MAX_DELAY_DAYS } from "@/lib/qstash";
 import { appUrl } from "@/lib/integrations/platform-oauth";
 import { mediaPathToUrl } from "@/lib/storage/remote-media";
 
@@ -324,10 +323,9 @@ async function applyToScheduledPost(
     return loadScheduledPostTarget(client, request.targetId);
   }
 
-  // Approve: persist an edit if one was made, then promote draft -> scheduled
-  // and enqueue via the same QStash path schedulePost()/publishNow() use —
-  // this IS "auto-publish-on-approve" (the daily due-query only ever sees
-  // status='scheduled' rows; a 'draft' row is invisible to it until here).
+  // Approve: persist an edit if one was made, then promote draft ->
+  // scheduled. Pulse does not post to social accounts: a scheduled row is a
+  // plan that someone posts by hand and records via the manual publish queue.
   if (input.editedContent?.trim()) {
     await client
       .from("scheduled_posts")
@@ -342,43 +340,7 @@ async function applyToScheduledPost(
     .maybeSingle();
 
   if (post && post.status === "draft") {
-    const scheduledFor = new Date(post.scheduled_for);
-    const isDue = scheduledFor.getTime() <= Date.now();
     await client.from("scheduled_posts").update({ status: "scheduled" }).eq("id", post.id);
-
-    if (isQStashConfigured()) {
-      const webhookUrl = appUrl("/api/webhooks/qstash-publish");
-      const daysUntil = (scheduledFor.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
-      // Non-fatal: the approval decision itself (the DB transition above)
-      // must not be rolled back or 500 the request just because the QStash
-      // API call hiccups. For a not-yet-due post this mirrors
-      // schedule-flush's own "non-fatal — will retry next cron run" —
-      // that cron re-enqueues any status='scheduled' row with no
-      // qstash_message_id inside the 7-day window. It does NOT cover an
-      // already-due post whose immediate enqueueNow() failed here
-      // (schedule-flush's query excludes scheduled_for in the past) — a
-      // real gap, tracked in TODOS.md, not silently swallowed.
-      try {
-        const msgId = isDue
-          ? await enqueueNow(webhookUrl, {
-              scheduledPostId: post.id,
-              tenantSlug: post.tenant_slug,
-              platform: post.platform,
-            })
-          : daysUntil <= QSTASH_MAX_DELAY_DAYS
-            ? await enqueueAt({
-                url: webhookUrl,
-                body: { scheduledPostId: post.id, tenantSlug: post.tenant_slug, platform: post.platform },
-                notBefore: scheduledFor,
-              })
-            : null; // beyond the QStash window — schedule-flush cron picks it up
-        if (msgId) {
-          await client.from("scheduled_posts").update({ qstash_message_id: msgId }).eq("id", post.id);
-        }
-      } catch {
-        /* approval still succeeds — see comment above */
-      }
-    }
   }
 
   return loadScheduledPostTarget(client, request.targetId);

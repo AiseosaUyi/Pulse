@@ -1,11 +1,9 @@
 import { getIntelFeed, getMorningBrief, getWeeklyDigest, getCompetitors } from "@/lib/services/intelligence";
-import { getXSignalCards } from "@/lib/services/x-intel";
 import { listBriefs } from "@/lib/services/briefs";
-import { detectCrossBrandPatterns, detectAnomalies } from "@/lib/services/cross-brand";
+import { detectAnomalies } from "@/lib/services/cross-brand";
 import { listTrendScouts } from "@/lib/services/trends";
 import { MorningBriefing } from "@/components/intelligence/MorningBriefing";
 import { WeeklyDigest } from "@/components/intelligence/WeeklyDigest";
-import { CrossBrandInsights } from "@/components/intelligence/CrossBrandInsights";
 import { AnomalyAlerts } from "@/components/intelligence/AnomalyAlerts";
 import { getCurrentTenant } from "@/lib/auth";
 import { IntelFeedTabs } from "./client";
@@ -15,16 +13,14 @@ export default async function IntelFeedPage() {
   const tenantSlug = tenant?.slug ?? "";
   const tenantName = tenant?.name ?? tenantSlug;
 
-  const [feed, morningBrief, digest, briefs, competitors, patterns, anomalies, xSignals, trends] =
+  const [feed, morningBrief, digest, briefs, competitors, anomalies, trends] =
     await Promise.all([
       getIntelFeed(tenantSlug),
       getMorningBrief(tenantSlug),
       getWeeklyDigest(tenantSlug),
       listBriefs(tenantSlug),
       getCompetitors(tenantSlug),
-      detectCrossBrandPatterns(),
       detectAnomalies(tenantSlug),
-      getXSignalCards(tenantSlug),
       listTrendScouts(tenantSlug, { includeDismissed: false, limit: 100 }),
     ]);
 
@@ -39,7 +35,7 @@ export default async function IntelFeedPage() {
               Competitor intel
             </h1>
             <p className="text-gray-1000 dark:text-text-secondary text-sm mt-0.5">
-              What&apos;s working in your space — monitor, react, and draft.
+              What&apos;s working in your space. Watch it, react, and draft.
             </p>
           </div>
         </div>
@@ -50,13 +46,9 @@ export default async function IntelFeedPage() {
         {/* Morning Briefing */}
         <MorningBriefing items={morningBrief} />
 
-        {/* Cross-Brand Insights */}
-        <CrossBrandInsights patterns={patterns} />
-
-        {/* Tabbed feed: Competitor Intel + X Signals + Trends */}
+        {/* Tabbed feed: Competitor Intel + Trends */}
         <IntelFeedTabs
           feed={feed}
-          xSignals={xSignals}
           competitors={competitors}
           tenantSlug={tenantSlug}
           trends={trends}

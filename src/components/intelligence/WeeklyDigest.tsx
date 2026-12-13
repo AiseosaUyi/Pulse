@@ -18,6 +18,7 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
         <EmptyState
           compact
           icon={CalendarRange}
+          illustration="analytics"
           title="No weekly digest yet"
           description="Once a few competitor posts are saved, Pulse sums up the week's moves every Monday."
           action={{ label: "Add a competitor", href: "/competition" }}

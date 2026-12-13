@@ -156,6 +156,7 @@ export function TodayTab({
         {pendingToday.length === 0 && doneToday.length === 0 && filteredOverdue.length === 0 ? (
           <EmptyState
             icon={ListTodo}
+            illustration="tasks"
             title="No tasks yet"
             description="Give each person their daily and weekly jobs here, like posting stories or following up leads. Done, late and missed tasks show up as streaks."
             action={onCreateTask ? { label: "Create the first task", onClick: onCreateTask } : undefined}

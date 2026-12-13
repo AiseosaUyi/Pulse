@@ -5,6 +5,7 @@ import { isGruveDiscoveryTenant } from "@/lib/seo/gruve-discovery";
 import { KeywordRow } from "@/components/keywords/KeywordRow";
 import { BackfillDeeplinksButton } from "@/components/keywords/BackfillDeeplinksButton";
 import { AddKeywordButton } from "../client";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export default async function KeywordsPage() {
   const tenant = await getCurrentTenant();
@@ -80,14 +81,11 @@ export default async function KeywordsPage() {
       )}
 
       {keywords.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <p className="text-foreground font-semibold mb-1">
-            No keywords tracked yet
-          </p>
-          <p className="text-text-muted text-sm">
-            Tap &quot;Track Keyword&quot; above to add your first one.
-          </p>
-        </div>
+        <EmptyState
+          illustration="seo"
+          title="No keywords tracked yet"
+          description={<>Tap &quot;Track Keyword&quot; above to add your first one.</>}
+        />
       ) : (
         <div className="bg-card rounded-xl border border-border/50 overflow-hidden">
           <div className="overflow-x-auto">

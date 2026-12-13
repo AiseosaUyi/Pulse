@@ -20,7 +20,6 @@ import {
   deleteClip,
 } from "@/lib/actions/video-projects";
 import { createSignedVideoUpload } from "@/lib/actions/video-generate";
-import { createClient } from "@/lib/supabase/client";
 import { SEEDANCE_MODELS } from "@/lib/video/providers/seedance-constraints";
 import { toast } from "@/components/ui/Toaster";
 import type { VideoProject, VideoClip, VideoCharacter, ClipMode } from "@/lib/types/video";
@@ -37,14 +36,13 @@ const CLIP_STATUS: Record<string, string> = {
 // generation, never while bytes are in flight or after assembly.
 const EDITABLE_STATES = ["draft", "in_review", "approved", "generation_failed"];
 
-// Only text-to-video models are offered (video-to-video isn't available on the
-// PicsArt GenAI API yet — see the composer's Recreate "Soon" tab).
+// Only text-to-video models are offered (the PicsArt GenAI API has no
+// video-to-video endpoint).
 const MODEL_OPTIONS = SEEDANCE_MODELS.filter((m) => m.mode === "t2v");
 
-const CLIP_MODES: { id: ClipMode; label: string; soon?: boolean }[] = [
+const CLIP_MODES: { id: ClipMode; label: string }[] = [
   { id: "identity", label: "Prompt" },
   { id: "continuity", label: "Image → Video" },
-  { id: "replicate", label: "Recreate", soon: true },
 ];
 
 const RESOLUTIONS = ["480p", "720p", "1080p"];
@@ -306,8 +304,8 @@ function EditableClip({
           className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-foreground"
         >
           {CLIP_MODES.map((m) => (
-            <option key={m.id} value={m.id} disabled={m.soon}>
-              {m.label}{m.soon ? " (soon)" : ""}
+            <option key={m.id} value={m.id}>
+              {m.label}
             </option>
           ))}
         </select>

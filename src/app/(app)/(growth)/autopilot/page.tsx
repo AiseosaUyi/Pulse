@@ -125,6 +125,7 @@ export default async function AutopilotPage() {
           <EmptyState
             compact
             icon={Mail}
+            illustration="inbox"
             title="No sending mailbox yet"
             description="Autopilot drafts first emails and follow-ups to your leads, you approve them, and they go out from your own address. It needs that mailbox first."
             action={{ label: "Set up the mailbox", href: "/settings/outreach" }}

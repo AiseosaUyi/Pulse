@@ -89,6 +89,7 @@ export function ContentBriefsClient({ briefs, tenantSlug, hasVoice }: Props) {
       {briefs.length === 0 ? (
         <EmptyState
           icon={FileText}
+          illustration="seo"
           title="No content briefs yet"
           description="A brief turns a competitor post or a trend into a ready plan: the angle, the hook and the caption. Make one from any post in the Intel feed."
           action={{ label: "Open the Intel feed", href: "/intel-feed" }}

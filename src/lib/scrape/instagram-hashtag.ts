@@ -1,11 +1,11 @@
 // Instagram top-posts-by-hashtag scraper.
 //
-// Setup (done once in Vercel env):
-//   APIFY_INSTAGRAM_ACTOR_ID  — e.g. 'apify~instagram-scraper'
-//   (APIFY_API_TOKEN is shared with the TikTok scraper)
+// Setup (done once in Vercel env): APIFY_API_TOKEN and
+// APIFY_INSTAGRAM_ACTOR_ID (e.g. 'apify~instagram-scraper').
 //
-// Returns the top N posts/reels per hashtag by engagement. The cron passes
-// per-tenant hashtag lists from tenants.settings.scout_config.instagram_hashtags.
+// Returns the top N posts/reels per hashtag by engagement. Used only by the
+// event scraper's Instagram hashtag source now; daily trends come from
+// Google Trends (lib/trends/google-trends.ts) at no cost.
 
 import { runActorSync } from "@/lib/scrape/apify-rest";
 import {
@@ -14,8 +14,26 @@ import {
   extractHashtagsFromText,
   truncate,
 } from "@/lib/scrape/helpers";
-import type { ScrapedTrend } from "@/lib/scrape/tiktok-creative-center";
 import { instagramShortcodeDate, parseLooseDate, postDateFromUrl } from "@/lib/trends/quality";
+
+/** One public post found for a hashtag. */
+export interface ScrapedTrend {
+  platform: "tiktok" | "instagram" | "twitter";
+  source: "creative_center" | "hashtag_scout";
+  hashtag?: string;
+  title: string;
+  summary: string;
+  external_url?: string;
+  views?: number;
+  likes?: number;
+  comments?: number;
+  engagement_rate?: number;
+  trending_rank?: number;
+  region?: string;
+  owner_handle?: string;
+  /** When the post went up (ISO), from the scraper or decoded from the id. */
+  published_at?: string;
+}
 
 export async function scrapeInstagramTopPosts(
   hashtags: string[],

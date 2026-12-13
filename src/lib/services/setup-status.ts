@@ -148,10 +148,10 @@ const CHECK_DEFINITIONS: CheckDefinition[] = [
     key: "whatsapp",
     label: "Connect WhatsApp",
     hint: "Connect your WhatsApp Business number.",
-    unblocks: "Replying to customers and sending broadcasts.",
+    unblocks: "Customer WhatsApp messages in Conversations, and replying from Pulse.",
     priority: "P0",
     kind: "key",
-    href: "/broadcasts",
+    href: "/settings/integrations#whatsapp",
     surfaces: ["startup"],
     detect: (ctx) =>
       rowExists(

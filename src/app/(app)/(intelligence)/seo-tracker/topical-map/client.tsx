@@ -12,6 +12,7 @@ import {
   type TopicalDraftMap,
 } from "@/lib/actions/topical-map";
 import type { KeywordClustering } from "@/lib/ai/cluster-keywords";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 function draftKey(clusterName: string, articleTitle: string): string {
   return `${clusterName}::${articleTitle}`;
@@ -119,17 +120,11 @@ export function TopicalMapClient({
       )}
 
       {!clustering && !isPending && (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <Sparkles size={24} className="mx-auto text-text-muted mb-3" />
-          <p className="text-foreground font-semibold mb-1">
-            No topical map yet
-          </p>
-          <p className="text-text-muted text-sm">
-            Tap &quot;Generate map&quot; — AI will group your tracked keywords
-            into topic clusters + propose articles to cover each. ~$0.01 per
-            run.
-          </p>
-        </div>
+        <EmptyState
+          illustration="seo"
+          title="No topical map yet"
+          description={<>Tap &quot;Generate map&quot;. Pulse groups your tracked keywords into topics and suggests articles for each. About $0.01 a run.</>}
+        />
       )}
 
       {clustering && (

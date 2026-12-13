@@ -26,6 +26,8 @@ interface AnalyzeInput {
   summary: string;
   hashtag?: string | null;
   metrics?: Record<string, unknown>;
+  /** Topics the brand cares about, a hint for judging fit. */
+  focus?: string[];
 }
 
 export async function analyzeTrend(
@@ -47,6 +49,8 @@ export async function analyzeTrend(
     `You analyze viral content trends for ${input.tenantName}.`,
     voiceBlock,
     "",
+    input.focus && input.focus.length ? `What the brand cares about: ${input.focus.join(", ")}.` : "",
+    "For a search trend, judge whether the brand can join the conversation honestly and usefully. Rate 'n/a' or 'low' when the link would be forced.",
     "For any trend, return JSON with: why_viral (why this is trending), format (the content format e.g. 'reveal reel', 'POV skit', 'cocktail recipe'), applicability ('high' | 'medium' | 'low' | 'n/a' — can our brand participate authentically?), suggested_adaptation (one concrete idea for our brand, 1-2 sentences).",
   ].join("\n");
 

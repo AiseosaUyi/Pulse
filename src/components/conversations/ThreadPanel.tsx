@@ -5,7 +5,6 @@
 // /api/conversations/thread (RLS applies).
 
 import { useEffect, useRef, useState, useTransition, useCallback } from "react";
-import Link from "next/link";
 import { ArrowLeft, UserPlus, UserMinus, CheckCircle2, RotateCcw, RefreshCw } from "lucide-react";
 import { toast } from "@/components/ui/Toaster";
 import { sendEngagementReply } from "@/lib/actions/engagement";
@@ -308,10 +307,7 @@ export function ThreadPanel({
         disabledNote={
           <>
             This WhatsApp conversation window closed 24 hours after the last
-            reply — free-text replies aren&apos;t deliverable anymore.{" "}
-            <Link href="/broadcasts" className="text-primary-500 font-medium hover:underline">
-              Send a template via Broadcasts →
-            </Link>
+            reply, so free-text replies can&apos;t be delivered now. Reach them with an approved WhatsApp template from your WhatsApp tools.
           </>
         }
       />

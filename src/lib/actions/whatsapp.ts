@@ -42,7 +42,6 @@ export async function saveWhatsappAccount(input: {
   );
   if (error) return { success: false, error: error.message };
   revalidatePath("/settings/integrations");
-  revalidatePath("/broadcasts");
   return { success: true };
 }
 

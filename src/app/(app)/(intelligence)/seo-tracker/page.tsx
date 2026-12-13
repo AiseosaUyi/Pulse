@@ -103,6 +103,7 @@ export default async function SEODashboardPage() {
               <EmptyState
                 compact
                 icon={Search}
+                illustration="seo"
                 title="No keywords tracked yet"
                 description="Add the searches you want to rank for, like “school fees software” or “study abroad loan”. Pulse checks where you rank every week."
                 action={{ label: "Track a keyword", href: "/seo-tracker/keywords" }}
@@ -175,6 +176,7 @@ export default async function SEODashboardPage() {
               <EmptyState
                 compact
                 icon={FileText}
+                illustration="seo"
                 title="No blog posts yet"
                 description="Two posts a week answering real questions brings people from Google for years. The blog writer drafts one from a keyword."
                 action={{ label: "Write the first post", href: "/seo-tracker/blog-writer" }}

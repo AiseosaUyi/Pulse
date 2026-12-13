@@ -8,34 +8,26 @@ import {
   Plus,
   Sparkles,
   Loader2,
-  Send,
   Check,
-  MessageCircle,
-  ExternalLink,
   Trash2,
   RefreshCw,
   Mail,
-  Copy,
-  Link as LinkIcon,
-  MessagesSquare,
   Upload,
-  Pencil,
   CheckSquare,
   Square,
   X,
   Calendar,
   MapPin,
   Tag,
-  ChevronRight,
   ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, useDialogs } from "@/components/ui/Dialog";
 import {
-  bulkQualifyNewProspects,
   bulkDeleteProspects,
   bulkUpdateProspectStatus,
   fetchProspectsPage,
@@ -43,8 +35,6 @@ import {
   deleteProspect,
   draftProspectDm,
   qualifyProspect,
-  recordInboundReply,
-  updateOutboundDm,
   updateProspectStatus,
   markInboundRead,
   updateProspect as updateProspectAction,
@@ -78,10 +68,8 @@ import {
   type ProspectStatus,
 } from "@/lib/types/outbound";
 import { TemplatesView } from "./templates-view";
-import { resolvePrimaryTemplate } from "@/lib/actions/outbound-templates";
 import type {
   OutboundTemplateRecord,
-  TemplatePlatform,
 } from "@/lib/types/outbound-templates";
 import { ProspectThreadPanel } from "./prospect-thread-panel";
 import { TodayView } from "./today-view";
@@ -316,7 +304,6 @@ export function OutboundClient({
   const dialogs = useDialogs();
   const searchParams = useSearchParams();
   const deeplinkProspectId = searchParams.get("prospect");
-  const deeplinkAction = searchParams.get("action");
 
   const [tab, setTab] = useState<Tab>(() => {
     const t = searchParams.get("tab");
@@ -327,10 +314,6 @@ export function OutboundClient({
   });
   const [prospects, setProspects] = useState(initialProspects);
   const [inbox, setInbox] = useState(initialInbox);
-  const dmsByProspect = useMemo(
-    () => new Map(initialDmsByProspect),
-    [initialDmsByProspect]
-  );
   const [threadPanelProspect, setThreadPanelProspect] = useState<ProspectRecord | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importDidChange, setImportDidChange] = useState(false);
@@ -792,15 +775,12 @@ export function OutboundClient({
             )}
 
             {filtered.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-10 text-center">
-                <p className="text-foreground font-semibold">
-                  No prospects yet.
-                </p>
-                <p className="text-xs text-text-muted mt-2">
-                  Use the <strong>Add prospects</strong> button above to search
-                  your niche online or add one manually.
-                </p>
-              </div>
+              <EmptyState
+                icon={Sparkles}
+                illustration="leads"
+                title="No prospects yet"
+                description={<>Use <strong>Add prospects</strong> above to search your niche online, or add one by hand.</>}
+              />
             ) : (
               <ul className="divide-y divide-border/30 rounded-xl border border-border bg-card overflow-hidden">
                 <li className="px-4 py-2 border-b border-border/40 bg-sidebar/30">
@@ -1473,67 +1453,6 @@ function AddProspectsEntry({
   );
 }
 
-function ProspectRowActions({
-  prospect,
-  busy,
-  onQualify,
-  onDraft,
-  onDelete,
-}: {
-  prospect: ProspectRecord;
-  busy: boolean;
-  onQualify: (p: ProspectRecord) => void;
-  onDraft: (p: ProspectRecord) => void;
-  onDelete: (p: ProspectRecord) => void;
-}) {
-  return (
-    <div className="flex items-center gap-1">
-      {prospect.status === "new" || prospect.status === "qualifying" ? (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onQualify(prospect);
-          }}
-          disabled={busy}
-          className="inline-flex items-center gap-1 text-[11px] text-primary-500 hover:text-primary-600 px-2 py-1 rounded-md hover:bg-primary-500/10"
-          title="AI qualify"
-        >
-          {busy ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
-          Qualify
-        </button>
-      ) : null}
-      {prospect.status === "qualified" ? (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDraft(prospect);
-          }}
-          disabled={busy}
-          className="inline-flex items-center gap-1 text-[11px] text-status-yellow hover:text-status-yellow px-2 py-1 rounded-md hover:bg-status-yellow/10"
-          title="Draft DM"
-        >
-          {busy ? <Loader2 size={11} className="animate-spin" /> : <Send size={11} />}
-          Draft DM
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete(prospect);
-        }}
-        disabled={busy}
-        className="inline-flex items-center text-[11px] text-text-muted hover:text-status-red p-1.5 rounded-md hover:bg-status-red/10"
-        title="Remove"
-      >
-        <Trash2 size={11} />
-      </button>
-    </div>
-  );
-}
-
 // Some sources (scraped event platforms, manual entry) store a raw slug —
 // e.g. "event-egotickets-summer-on-the-hills-luxury-lifestyle-accra-edition-with-our-"
 // — as displayName. Never let that render as the primary title: prefer the
@@ -1552,441 +1471,6 @@ function primaryTitleFor(prospect: ProspectRecord): string {
   }
   if (prospect.eventTitle) return prospect.eventTitle;
   return prospect.displayName || `@${prospect.handle}`;
-}
-
-function platformProfileUrl(prospect: ProspectRecord): string {
-  if (prospect.profileUrl) return prospect.profileUrl;
-  const h = prospect.handle;
-  switch (prospect.platform) {
-    case "instagram":
-      return `https://www.instagram.com/${h}/`;
-    case "tiktok":
-      return `https://www.tiktok.com/@${h}`;
-    case "twitter":
-      return `https://twitter.com/${h}`;
-    case "linkedin":
-      return `https://www.linkedin.com/in/${h}/`;
-    default:
-      return "";
-  }
-}
-
-function ProspectDetail({
-  prospect,
-  tenantSlug,
-  dms,
-  autoOpenReply,
-  onStatusChange,
-  onQualify,
-  onDraft,
-}: {
-  prospect: ProspectRecord | null;
-  tenantSlug: string;
-  dms: OutboundDmRecord[];
-  autoOpenReply: boolean;
-  onStatusChange: (p: ProspectRecord, status: ProspectStatus) => void;
-  onQualify: (p: ProspectRecord) => void;
-  onDraft: (p: ProspectRecord) => void;
-}) {
-  const [replyBody, setReplyBody] = useState("");
-  const [isReplyOpen, setReplyOpen] = useState(autoOpenReply);
-  const [isReplyPending, startReply] = useTransition();
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
-  const [editingDm, setEditingDm] = useState<{
-    id: string;
-    body: string;
-  } | null>(null);
-  const [isDmBusy, setDmBusy] = useState(false);
-
-  if (!prospect) {
-    return (
-      <div className="rounded-xl border border-dashed border-border p-6 text-center">
-        <p className="text-sm text-foreground font-semibold">
-          Pick a prospect to see detail
-        </p>
-        <p className="text-xs text-text-muted mt-1">
-          Actions, DM history, and conversation live here.
-        </p>
-      </div>
-    );
-  }
-
-  const latestDm: OutboundDmRecord | null = dms[0] ?? null;
-
-  const handleRecordReply = () => {
-    if (!replyBody.trim()) return;
-    setLocalError(null);
-    startReply(async () => {
-      const res = await recordInboundReply(tenantSlug, prospect.id, {
-        body: replyBody,
-        inReplyToDmId: latestDm?.id,
-      });
-      if (!res.success) {
-        setLocalError(res.error);
-        return;
-      }
-      setReplyBody("");
-      setReplyOpen(false);
-      location.reload();
-    });
-  };
-
-  const copyText = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(key);
-      setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
-    } catch {
-      setLocalError("Couldn't copy to clipboard.");
-    }
-  };
-
-  const handleCopyAndOpen = async () => {
-    if (!latestDm) return;
-    await copyText("dm-and-open", latestDm.body);
-    const url = platformProfileUrl(prospect);
-    if (url) window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  const handleCopyReplyLink = async () => {
-    const url = `${window.location.origin}/leads?prospect=${prospect.id}&action=reply`;
-    await copyText("reply-link", url);
-  };
-
-  const handleSaveDmEdit = async () => {
-    if (!editingDm) return;
-    setDmBusy(true);
-    setLocalError(null);
-    const res = await updateOutboundDm(tenantSlug, editingDm.id, {
-      body: editingDm.body,
-    });
-    setDmBusy(false);
-    if (!res.success) {
-      setLocalError(res.error);
-      return;
-    }
-    setEditingDm(null);
-    location.reload();
-  };
-
-  const handleApproveDm = async () => {
-    if (!latestDm) return;
-    setDmBusy(true);
-    const res = await updateOutboundDm(tenantSlug, latestDm.id, {
-      status: "approved",
-    });
-    setDmBusy(false);
-    if (!res.success) {
-      setLocalError(res.error);
-      return;
-    }
-    onStatusChange(prospect, "approved");
-    location.reload();
-  };
-
-  const handleMarkSent = async () => {
-    if (!latestDm) return;
-    setDmBusy(true);
-    const res = await updateOutboundDm(tenantSlug, latestDm.id, {
-      status: "sent",
-    });
-    setDmBusy(false);
-    if (!res.success) {
-      setLocalError(res.error);
-      return;
-    }
-    onStatusChange(prospect, "sent");
-  };
-
-  const profileUrl = platformProfileUrl(prospect);
-
-  return (
-    <div className="rounded-xl border border-border bg-card">
-      <div className="p-4 border-b border-border/40">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3
-            className={`text-sm font-semibold ${isUnresolvedProspectHandle(prospect) ? "text-text-muted italic" : "text-foreground"}`}
-          >
-            @{prospect.handle}
-          </h3>
-          {isUnresolvedProspectHandle(prospect) && (
-            <span
-              className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
-              title="We couldn't resolve a real social handle for this lead — this identifier was auto-generated, not verified."
-            >
-              Unverified
-            </span>
-          )}
-          <span className="text-xs uppercase tracking-wide text-text-muted">
-            {PLATFORM_LABELS[prospect.platform]}
-          </span>
-          <span
-            className={`text-xs uppercase tracking-wide px-1.5 py-0.5 rounded ${STATUS_TONE[prospect.status]}`}
-          >
-            {STATUS_LABELS[prospect.status]}
-          </span>
-        </div>
-        {prospect.displayName && (
-          <p className="text-xs text-text-muted mt-1">{prospect.displayName}</p>
-        )}
-        <div className="flex items-center gap-3 mt-1 flex-wrap">
-          {profileUrl && (
-            <a
-              href={profileUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-primary-500 hover:text-primary-600"
-            >
-              Open profile
-              <ExternalLink size={11} />
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={handleCopyReplyLink}
-            className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-foreground"
-            title="Share this link on Priye's phone — tap to jump to the reply form"
-          >
-            {copied === "reply-link" ? (
-              <Check size={11} className="text-status-green" />
-            ) : (
-              <LinkIcon size={11} />
-            )}
-            {copied === "reply-link" ? "Copied" : "Copy reply link"}
-          </button>
-        </div>
-      </div>
-
-      <div className="p-4 space-y-3">
-        {prospect.signalSummary && (
-          <DetailRow label="Signal" value={prospect.signalSummary} />
-        )}
-        {prospect.bio && <DetailRow label="Bio" value={prospect.bio} />}
-        {prospect.qualificationReason && (
-          <DetailRow
-            label={`AI fit · ${prospect.qualificationScore ?? "?"}/100`}
-            value={prospect.qualificationReason}
-          />
-        )}
-
-        <div className="flex flex-wrap gap-1.5">
-          {(prospect.status === "new" || prospect.status === "qualifying") && (
-            <Button
-              size="sm"
-              onClick={() => onQualify(prospect)}
-              className="gap-1.5"
-            >
-              <Sparkles size={13} />
-              AI qualify
-            </Button>
-          )}
-          {prospect.status === "qualified" && (
-            <Button size="sm" onClick={() => onDraft(prospect)} className="gap-1.5">
-              <Send size={13} />
-              Draft DM
-            </Button>
-          )}
-          {(prospect.status === "sent" || prospect.status === "replied") && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setReplyOpen((v) => !v)}
-              className="gap-1.5"
-            >
-              <MessageCircle size={13} />
-              Log reply
-            </Button>
-          )}
-          {prospect.status !== "handed_off" && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => onStatusChange(prospect, "handed_off")}
-              title="Priye takes over from here"
-            >
-              Hand off
-            </Button>
-          )}
-        </div>
-
-        {latestDm && (
-          <div className="rounded-lg border border-border/60 p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-[11px] uppercase tracking-wide text-text-muted">
-                Latest DM draft · v{latestDm.version} ·{" "}
-                <span className="text-foreground">{latestDm.status}</span>
-              </p>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => copyText(`dm-${latestDm.id}`, latestDm.body)}
-                  className="text-[11px] text-text-muted hover:text-foreground inline-flex items-center gap-1"
-                >
-                  {copied === `dm-${latestDm.id}` ? (
-                    <Check size={11} className="text-status-green" />
-                  ) : (
-                    <Copy size={11} />
-                  )}
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditingDm({ id: latestDm.id, body: latestDm.body })
-                  }
-                  className="text-[11px] text-text-muted hover:text-foreground"
-                >
-                  Edit
-                </button>
-              </div>
-            </div>
-
-            {editingDm && editingDm.id === latestDm.id ? (
-              <>
-                <Textarea
-                  rows={5}
-                  value={editingDm.body}
-                  onChange={(e) =>
-                    setEditingDm({ id: latestDm.id, body: e.target.value })
-                  }
-                />
-                <div className="flex justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditingDm(null)}
-                    disabled={isDmBusy}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleSaveDmEdit}
-                    disabled={isDmBusy}
-                  >
-                    {isDmBusy ? "Saving…" : "Save edit"}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">
-                {latestDm.body}
-              </p>
-            )}
-
-            {latestDm.followupBody && !editingDm && (
-              <div className="pt-2 border-t border-border/30">
-                <p className="text-xs uppercase tracking-wide text-text-muted">
-                  Follow-up if no reply in 3d
-                </p>
-                <p className="text-xs text-text-secondary mt-1 leading-relaxed">
-                  {latestDm.followupBody}
-                </p>
-              </div>
-            )}
-
-            <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-              {latestDm.status === "drafted" && (
-                <Button
-                  size="sm"
-                  onClick={handleApproveDm}
-                  disabled={isDmBusy}
-                  className="gap-1.5"
-                >
-                  <Check size={13} />
-                  Approve
-                </Button>
-              )}
-              {(latestDm.status === "approved" || latestDm.status === "drafted") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleCopyAndOpen}
-                  className="gap-1.5"
-                  title="Copies this DM and opens the prospect's profile in a new tab"
-                >
-                  {copied === "dm-and-open" ? (
-                    <Check size={13} className="text-status-green" />
-                  ) : (
-                    <Copy size={13} />
-                  )}
-                  Copy &amp; open profile
-                </Button>
-              )}
-              {latestDm.status === "approved" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleMarkSent}
-                  disabled={isDmBusy}
-                  className="gap-1.5"
-                  title="Mark sent once you've pasted it into IG / TikTok"
-                >
-                  <Send size={13} />
-                  Mark sent
-                </Button>
-              )}
-              {dms.length > 1 && (
-                <span className="text-xs text-text-muted ml-auto">
-                  {dms.length} versions
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {isReplyOpen && (
-          <div className="rounded-lg border border-border/60 p-3">
-            <Label>Reply body</Label>
-            <Textarea
-              rows={3}
-              value={replyBody}
-              onChange={(e) => setReplyBody(e.target.value)}
-              placeholder="Paste what they replied on IG / TikTok / wherever"
-            />
-            {localError && (
-              <p className="text-xs text-status-red mt-1">{localError}</p>
-            )}
-            <div className="mt-2 flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setReplyOpen(false)}
-                disabled={isReplyPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleRecordReply}
-                disabled={isReplyPending || !replyBody.trim()}
-              >
-                {isReplyPending ? "Saving…" : "Save reply"}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {!isReplyOpen && localError && (
-          <p className="text-xs text-status-red" role="alert">
-            {localError}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs uppercase tracking-wide text-text-muted">
-        {label}
-      </p>
-      <p className="text-sm text-foreground mt-0.5 leading-relaxed">{value}</p>
-    </div>
-  );
 }
 
 function InboxView({
@@ -2008,14 +1492,12 @@ function InboxView({
 
   if (inbox.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-10 text-center">
-        <Mail size={20} className="mx-auto mb-2 text-text-muted" />
-        <p className="text-sm text-foreground font-semibold">Inbox is empty</p>
-        <p className="text-xs text-text-muted mt-1 max-w-md mx-auto">
-          When prospects reply, the message surfaces here. Use &ldquo;Log
-          reply&rdquo; on a prospect to mirror a reply you saw on mobile.
-        </p>
-      </div>
+      <EmptyState
+        icon={Mail}
+        illustration="inbox"
+        title="No replies yet"
+        description={<>When prospects reply, their messages show up here. Use &ldquo;Log reply&rdquo; on a prospect to add one you saw on your phone.</>}
+      />
     );
   }
 
@@ -2256,16 +1738,13 @@ function DiscoveryView({
       )}
 
       {searches.length === 0 && !creating && (
-        <div className="rounded-xl border border-dashed border-border p-8 text-center">
-          <p className="text-sm text-foreground font-semibold">
-            No searches saved yet
-          </p>
-          <p className="text-xs text-text-muted mt-1 max-w-md mx-auto">
-            Click <strong>New search</strong> above. Your first search could
-            be a keyword your audience uses in bios or captions — e.g.
-            &ldquo;freelance designer remote&rdquo; on Instagram.
-          </p>
-        </div>
+        <EmptyState
+          icon={Sparkles}
+          illustration="leads"
+          compact
+          title="No searches saved yet"
+          description={<>Click <strong>New search</strong> above. Start with words your customers use in their bios or captions, for example &ldquo;event planner Lagos&rdquo; on Instagram.</>}
+        />
       )}
 
       {searches.length > 0 && (
@@ -2469,136 +1948,5 @@ function DiscoverySearchForm({
         </Button>
       </div>
     </div>
-  );
-}
-
-function BulkQualifyButton({
-  tenantSlug,
-  prospects,
-}: {
-  tenantSlug: string;
-  prospects: ProspectRecord[];
-}) {
-  const dialogs = useDialogs();
-  const [isPending, startTransition] = useTransition();
-  const newCount = prospects.filter((p) => p.status === "new").length;
-
-  if (newCount === 0) return null;
-
-  const handleClick = () => {
-    startTransition(async () => {
-      const res = await bulkQualifyNewProspects(tenantSlug);
-      if (!res.success) {
-        await dialogs.alert({
-          title: "Bulk qualify failed",
-          subtitle: res.error,
-          tone: "warning",
-        });
-        return;
-      }
-      await dialogs.alert({
-        title: `Scored ${res.scored} prospect${res.scored === 1 ? "" : "s"}`,
-        subtitle: `${res.qualified} qualified · ${res.skipped} skipped`,
-        tone: "success",
-      });
-      location.reload();
-    });
-  };
-
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={handleClick}
-      disabled={isPending}
-      className="gap-1.5"
-      title="Run AI qualifier on every 'new' prospect"
-    >
-      {isPending ? (
-        <Loader2 size={12} className="animate-spin" />
-      ) : (
-        <Sparkles size={12} />
-      )}
-      Qualify {newCount} new
-    </Button>
-  );
-}
-
-function CopyPrimaryTemplateButton({
-  tenantSlug,
-  templates,
-  prospect,
-}: {
-  tenantSlug: string;
-  templates: OutboundTemplateRecord[];
-  prospect: ProspectRecord | null;
-}) {
-  const dialogs = useDialogs();
-  const [isPending, startTransition] = useTransition();
-  const [copied, setCopied] = useState(false);
-
-  // Resolve a sensible default platform — the selected prospect's,
-  // or fall back to the platform with the most primary-having
-  // templates, or 'any'.
-  const platform: TemplatePlatform =
-    prospect && prospect.platform !== "manual" && prospect.platform !== "other"
-      ? (prospect.platform as TemplatePlatform)
-      : (templates.find((t) => t.isPrimary)?.platform ?? "any");
-
-  const hasAnyTemplate = templates.length > 0;
-
-  const handleClick = () => {
-    startTransition(async () => {
-      const res = await resolvePrimaryTemplate(tenantSlug, platform);
-      if (!res.success) {
-        await dialogs.alert({
-          title: "Couldn't load template",
-          subtitle: res.error,
-          tone: "warning",
-        });
-        return;
-      }
-      if (!res.template) {
-        await dialogs.alert({
-          title: "No primary template set",
-          subtitle: hasAnyTemplate
-            ? `Mark one of your templates as Primary for ${platform} in the Templates tab.`
-            : "Save a template first in the Templates tab, then mark it as primary.",
-          tone: "info",
-        });
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(res.template.body);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      } catch {
-        await dialogs.alert({
-          title: "Couldn't copy",
-          subtitle: "Clipboard access denied.",
-          tone: "warning",
-        });
-      }
-    });
-  };
-
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={handleClick}
-      disabled={isPending}
-      className="gap-1.5"
-      title={`Copy primary template for ${platform}`}
-    >
-      {isPending ? (
-        <Loader2 size={12} className="animate-spin" />
-      ) : copied ? (
-        <Check size={12} className="text-status-green" />
-      ) : (
-        <Copy size={12} />
-      )}
-      {copied ? "Copied" : "Copy primary"}
-    </Button>
   );
 }

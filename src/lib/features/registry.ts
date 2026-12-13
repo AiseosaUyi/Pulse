@@ -20,10 +20,6 @@ export type FeatureKey =
   | "content_library"
   | "video"
   | "content_calendar"
-  | "schedule"
-  | "broadcasts"
-  | "post_history"
-  | "platform_score"
   | "ads";
 
 export interface FeatureProbe {
@@ -119,38 +115,6 @@ export const FEATURES: FeatureDef[] = [
     description: "Daily topics with research briefs for solo creators.",
     routes: ["/content-calendar"],
     probes: [t("content_slots")],
-    defaultOn: true,
-  },
-  {
-    key: "schedule",
-    label: "Post scheduler",
-    description: "Schedule posts to connected social accounts.",
-    routes: ["/schedule"],
-    probes: [t("scheduled_posts")],
-    defaultOn: true,
-  },
-  {
-    key: "broadcasts",
-    label: "WhatsApp broadcasts",
-    description: "Send WhatsApp broadcasts to lists.",
-    routes: ["/broadcasts"],
-    probes: [t("broadcast_lists"), t("broadcast_messages")],
-    defaultOn: true,
-  },
-  {
-    key: "post_history",
-    label: "Post history",
-    description: "Everything you published, in one list.",
-    routes: ["/post-history"],
-    probes: [t("scheduled_posts"), t("own_post_metrics")],
-    defaultOn: true,
-  },
-  {
-    key: "platform_score",
-    label: "Platform score",
-    description: "A health score for each social platform.",
-    routes: ["/platform-score"],
-    probes: [t("own_post_metrics")],
     defaultOn: true,
   },
   {

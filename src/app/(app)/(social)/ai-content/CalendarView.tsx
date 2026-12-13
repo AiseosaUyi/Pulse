@@ -180,21 +180,15 @@ export function CalendarView({
       <div className="flex items-center gap-4 mt-4 pt-3 border-t border-border/30 flex-wrap">
         {[
           { dot: "bg-warning-500", label: "Draft" },
-          { dot: "bg-secondary-500", label: "Scheduled" },
-          { dot: "bg-success-500", label: "Published" },
-          { dot: "bg-error-500", label: "Failed" },
+          { dot: "bg-secondary-500", label: "Planned" },
+          { dot: "bg-success-500", label: "Posted" },
         ].map(({ dot, label }) => (
           <div key={label} className="flex items-center gap-1.5">
             <span className={`size-2 rounded-full ${dot}`} />
             <span className="text-text-muted text-xs">{label}</span>
           </div>
         ))}
-        <Link
-          href="/schedule"
-          className="ml-auto text-xs text-primary-500 hover:underline"
-        >
-          Full schedule →
-        </Link>
+        <span className="ml-auto text-xs text-text-muted">Pulse plans the posts. You post them.</span>
       </div>
     </div>
   );

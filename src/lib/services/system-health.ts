@@ -15,7 +15,6 @@ const EXPECTED_INTERVAL_HOURS: Record<string, number> = {
   "qualify-backlog": 24,
   "scrape-ticketing-platforms": 24,
   "composio-sync-engagement": 24,
-  "composio-sync-insights": 24,
   "drive-reconcile": 24,
   "seo-maintenance": 24,
 };

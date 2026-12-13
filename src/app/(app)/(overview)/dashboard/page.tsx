@@ -6,7 +6,6 @@ import { PlatformBreakdown } from "@/components/dashboard/PlatformBreakdown";
 import { PulseSuggestions } from "@/components/dashboard/PulseSuggestions";
 import { WeeklyReviewBanner } from "@/components/dashboard/WeeklyReviewBanner";
 import { NeedsYouBanner } from "@/components/needs-you/NeedsYouBanner";
-import { ActionQueueBoard } from "@/components/action-queue/ActionQueueBoard";
 import { DashboardMainView } from "@/components/dashboard/DashboardMainView";
 import { getMyDay } from "@/lib/services/my-day";
 import { getDashboardStats, getPlatforms, getSuggestions } from "@/lib/services/dashboard";
@@ -15,8 +14,6 @@ import { getNotifications } from "@/lib/services/notifications";
 import { getTenant } from "@/lib/services/tenants";
 import { getLatestWeeklyReview } from "@/lib/services/weekly-reviews";
 import { listActionQueue, type QueueGroupKey } from "@/lib/services/action-queue";
-import { CadenceRail } from "@/app/(app)/(social)/composer/CadenceRail";
-import { getTracker } from "@/lib/services/cadence";
 import { formatCurrency } from "@/lib/utils/format";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -110,11 +107,10 @@ export default async function DashboardPage() {
   const timezone = await getTenantTimezone(supabase, tenantSlug);
   const todayStr = getTenantToday(timezone);
 
-  const [platforms, suggestions, weeklyReview, tracker, todayTasks] = await Promise.all([
+  const [platforms, suggestions, weeklyReview, todayTasks] = await Promise.all([
     getPlatforms(tenantSlug),
     getSuggestions(tenantSlug),
     getLatestWeeklyReview(tenantSlug),
-    getTracker(tenantSlug),
     getOccurrencesForDate(supabase, tenantSlug, todayStr),
   ]);
 
@@ -178,18 +174,6 @@ export default async function DashboardPage() {
           </>
         )}
       </div>
-
-      {tracker && (
-        <div className="mb-4 rounded-2xl border border-border bg-card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground">Today&apos;s schedule</h2>
-            <Link href="/today" className="text-xs text-primary-500 hover:underline">
-              Full view →
-            </Link>
-          </div>
-          <CadenceRail tracker={tracker} tenantSlug={tenantSlug} />
-        </div>
-      )}
 
       {/* This week — collapsed by default; PlatformBreakdown/PulseSuggestions/
           WeeklyReviewBanner also live at /own-analytics and /weekly-report. */}

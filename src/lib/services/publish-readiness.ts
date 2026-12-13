@@ -1,8 +1,8 @@
-// Which social accounts a workspace can publish to right now, checked the
-// same way the publish webhook (api/webhooks/qstash-publish) picks a
-// provider: YouTube direct OAuth, an active Composio connection for
-// Instagram / LinkedIn / TikTok, then a platform_connections row (SocialAPI
-// mapping or a direct OAuth token). Never returns tokens.
+// Which social accounts a workspace has connected: an active Composio
+// connection for Instagram / LinkedIn / TikTok, else a platform_connections
+// row. Pulse itself no longer posts (posts are planned in Pulse and posted
+// by hand), so this only tells a caller which accounts exist. Never returns
+// tokens.
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 

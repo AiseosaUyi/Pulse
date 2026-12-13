@@ -22,6 +22,7 @@ import {
 } from "@/lib/actions/serp";
 import { useDialogs } from "@/components/ui/Dialog";
 import type { SerpAnalysisRecord } from "@/lib/types/serp";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export function SerpAnalysisClient({
   analyses,
@@ -182,15 +183,11 @@ export function SerpAnalysisClient({
       </div>
 
       {analyses.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <p className="text-foreground font-semibold mb-1">
-            No SERP analyses yet
-          </p>
-          <p className="text-text-muted text-sm">
-            Pick a keyword above and tap Analyze. Results are cached and
-            re-running overwrites the old analysis for the same keyword.
-          </p>
-        </div>
+        <EmptyState
+          illustration="seo"
+          title="No search result analyses yet"
+          description="Pick a keyword above and tap Analyze. Running it again for the same keyword replaces the old analysis."
+        />
       ) : (
         <div className="grid md:grid-cols-[280px_1fr] gap-4">
           {/* Sidebar list */}

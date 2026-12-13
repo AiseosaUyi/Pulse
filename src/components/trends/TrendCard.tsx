@@ -89,12 +89,23 @@ export function TrendCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="text-xs uppercase tracking-wide text-text-muted">
-              {trend.platform}
+              {trend.source === "google_trends"
+                ? `Trending search${trend.metrics.region ? ` in ${trend.metrics.region}` : ""}`
+                : trend.platform}
             </span>
-            <span className="text-text-muted">·</span>
-            <span className="text-xs uppercase tracking-wide text-text-muted">
-              {trend.source.replace("_", " ")}
-            </span>
+            {trend.source === "google_trends" ? (
+              trend.metrics.approx_traffic && (
+                <>
+                  <span className="text-text-muted">·</span>
+                  <span className="text-xs text-text-muted">{trend.metrics.approx_traffic} searches</span>
+                </>
+              )
+            ) : (
+              <>
+                <span className="text-text-muted">·</span>
+                <span className="text-xs uppercase tracking-wide text-text-muted">{trend.source.replace("_", " ")}</span>
+              </>
+            )}
             {trend.hashtag && (
               <span className="text-xs font-mono text-primary-500">
                 {trend.hashtag.startsWith("#") ? trend.hashtag : `#${trend.hashtag}`}

@@ -62,9 +62,6 @@ export const navGroups: NavGroup[] = [
           { label: "Content vault", href: "/content-vault", iconName: "FolderOpen", surfaces: ["startup"] },
           { label: "SEO and blog", href: "/seo-tracker", iconName: "Search", surfaces: ["startup"] },
           { label: "Video", href: "/video", iconName: "Film", surfaces: ["startup"] },
-          { label: "Schedule", href: "/schedule", iconName: "CalendarClock", surfaces: ["individual"] },
-          { label: "Broadcasts", href: "/broadcasts", iconName: "Radio", surfaces: ["startup"] },
-          { label: "Post history", href: "/post-history", iconName: "Clock" },
         ],
       },
       {
@@ -74,7 +71,6 @@ export const navGroups: NavGroup[] = [
         children: [
           { label: "Analytics", href: "/own-analytics", iconName: "BarChart3", surfaces: ["startup"] },
           { label: "Competitor intel", href: "/intel-feed", iconName: "Zap" },
-          { label: "Platform score", href: "/platform-score", iconName: "CircleDot" },
           { label: "Ads", href: "/ads-tracker", iconName: "Diamond", surfaces: ["startup"] },
         ],
       },
