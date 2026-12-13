@@ -8,6 +8,9 @@ import { totalsForWindow } from "@/lib/services/analytics";
 import { listAdAccountsForTenant } from "@/lib/services/ad-accounts";
 import { getAdRoasSummary } from "@/lib/attribution/ads";
 import { listAdAlerts } from "@/lib/services/ad-alerts";
+import { parsePlaybook } from "@/lib/ads/playbook";
+import { weeklyMoneyLine, winsFromOrders } from "@/lib/ads/guardrails";
+import { REVENUE_ORDER_STATUSES } from "@/lib/attribution/ads";
 import {
   synthesizeWeeklyReview,
   WeeklyReviewError,
@@ -124,12 +127,24 @@ async function collectPayload(tenantSlug: string) {
   const adCrit = adCritRes.data ?? [];
   const aiCost = aiCostRes.data ?? [];
 
-  const [analyticsTotals, realAdAccounts, adRoasSummary, unresolvedAdAlerts] = await Promise.all([
+  const [analyticsTotals, realAdAccounts, adRoasSummary, unresolvedAdAlerts, tenantSettingsRes, weekOrdersRes] = await Promise.all([
     totalsForWindow(tenantSlug, 7),
     listAdAccountsForTenant(tenantSlug),
     getAdRoasSummary(tenantSlug, 7),
     listAdAlerts(tenantSlug, { unresolvedOnly: true, limit: 50 }),
+    admin.from("tenants").select("settings").eq("slug", tenantSlug).maybeSingle(),
+    admin
+      .from("orders")
+      .select("amount")
+      .eq("tenant_slug", tenantSlug)
+      .in("status", [...REVENUE_ORDER_STATUSES])
+      .gte("created_at", since)
+      .limit(10000),
   ]);
+  const adsSettings = ((tenantSettingsRes.data?.settings ?? {}) as { ads?: { playbook?: unknown } }).ads;
+  const { playbook } = parsePlaybook(adsSettings?.playbook);
+  const weekOrders = weekOrdersRes.data ?? [];
+  const ordersRevenue = weekOrders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
   const analyticsAvailable =
     analyticsTotals.pageviews > 0 ||
     analyticsTotals.sessions > 0 ||
@@ -178,6 +193,16 @@ async function collectPayload(tenantSlug: string) {
       blended_roas: hasRealAdAccount ? adRoasSummary.blendedRoas : null,
       currency: adRoasSummary.currency,
       unresolved_alerts: hasRealAdAccount ? unresolvedAdAlerts.length : 0,
+      money_line: hasRealAdAccount
+        ? weeklyMoneyLine({
+            spend: adRoasSummary.totalSpend,
+            wins: winsFromOrders(playbook.winSource) ? adRoasSummary.totalAttributedOrders : null,
+            ordersRevenue,
+            ordersCount: weekOrders.length,
+            currency: adRoasSummary.currency,
+            win: playbook.win,
+          })
+        : null,
     },
     analytics: {
       pageviews: analyticsTotals.pageviews,

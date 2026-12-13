@@ -11,21 +11,24 @@
 // uses the order's own external_id as event_id, which is naturally stable
 // and unique per order.
 
-import { createHash } from "node:crypto";
+import { metaHashedEmail, metaHashedPhone } from "@/lib/attribution/customer-hash";
 
 const GRAPH_VERSION = "v25.0";
 
-function sha256(value: string): string {
-  return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
-}
+/** Meta's action_source values Pulse sends. "website" needs a user agent and a source URL. */
+export type MetaActionSource = "website" | "chat" | "phone_call" | "system_generated";
 
 export interface MetaCapiEvent {
   eventName: string; // 'Purchase', 'Lead', etc.
   eventId: string; // dedup key, shared with any client-side pixel fire
   eventTime: number; // unix seconds
   eventSourceUrl?: string;
-  email?: string; // raw — hashed internally, never logged
-  phone?: string; // raw — hashed internally, never logged
+  /** Where the conversion happened. Default "website". */
+  actionSource?: MetaActionSource;
+  email?: string; // raw, hashed internally (trim + lowercase), never logged
+  phone?: string; // raw, hashed internally (digits with country code), never logged
+  /** ISO country, used to add the calling code to a local phone number. */
+  country?: string;
   externalId?: string;
   clientIpAddress?: string;
   clientUserAgent?: string;
@@ -50,8 +53,10 @@ export async function pushMetaConversionEvent(
   testEventCode?: string
 ): Promise<void> {
   const userData: Record<string, unknown> = {};
-  if (event.email) userData.em = sha256(event.email);
-  if (event.phone) userData.ph = sha256(event.phone.replace(/[^0-9]/g, ""));
+  const em = metaHashedEmail(event.email);
+  const ph = metaHashedPhone(event.phone, event.country);
+  if (em) userData.em = em;
+  if (ph) userData.ph = ph;
   if (event.externalId) userData.external_id = event.externalId;
   if (event.clientIpAddress) userData.client_ip_address = event.clientIpAddress;
   if (event.clientUserAgent) userData.client_user_agent = event.clientUserAgent;
@@ -65,7 +70,7 @@ export async function pushMetaConversionEvent(
         event_time: event.eventTime,
         event_id: event.eventId,
         event_source_url: event.eventSourceUrl,
-        action_source: "website",
+        action_source: event.actionSource ?? "website",
         user_data: userData,
         custom_data: {
           value: event.value,

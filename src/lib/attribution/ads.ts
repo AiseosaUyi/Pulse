@@ -25,6 +25,14 @@ export interface AdCampaignRoasRow extends AdCampaignRoas {
   matchedUtmCampaign: string | null;
 }
 
+/** Order statuses that count as revenue: refunded, cancelled and bare "created" orders do not. */
+export const REVENUE_ORDER_STATUSES = ["paid", "fulfilled"] as const;
+
+/** The orders.utm_campaign a campaign is matched on: the confirmed/override value, else a slug of its name. */
+export function utmKeyForCampaign(c: { name: string; utm_campaign_override: string | null }): string {
+  return (c.utm_campaign_override ?? slugify(c.name)).toLowerCase();
+}
+
 function round(n: number, places = 2): number {
   return Number(n.toFixed(places));
 }
@@ -51,6 +59,7 @@ export async function getAdCampaignRoas(
       .from("orders")
       .select("amount, currency, utm_campaign")
       .eq("tenant_slug", tenantSlug)
+      .in("status", [...REVENUE_ORDER_STATUSES])
       .gte("created_at", since),
   ]);
 
@@ -145,6 +154,7 @@ export async function getAdCampaignRoas(
 export interface AdRoasSummary {
   totalSpend: number;
   totalAttributedRevenue: number;
+  totalAttributedOrders: number;
   blendedRoas: number | null;
   totalPlatformReportedRevenue: number;
   platformRoas: number | null;
@@ -161,6 +171,7 @@ export async function getAdRoasSummary(tenantSlug: string, days = 30): Promise<A
   return {
     totalSpend: round(totalSpend),
     totalAttributedRevenue: round(totalAttributedRevenue),
+    totalAttributedOrders: rows.reduce((s, r) => s + r.attributedOrders, 0),
     blendedRoas: totalSpend > 0 ? round(totalAttributedRevenue / totalSpend, 2) : null,
     totalPlatformReportedRevenue: round(totalPlatformReportedRevenue),
     platformRoas: totalSpend > 0 ? round(totalPlatformReportedRevenue / totalSpend, 2) : null,
