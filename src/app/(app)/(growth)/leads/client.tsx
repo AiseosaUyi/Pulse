@@ -1670,9 +1670,6 @@ function DiscoveryView({
       <div className="rounded-xl border border-border bg-card p-5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-full bg-primary-500/10 text-primary-500 flex items-center justify-center shrink-0">
-              <Sparkles size={16} />
-            </div>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-foreground">
                 Autonomous discovery

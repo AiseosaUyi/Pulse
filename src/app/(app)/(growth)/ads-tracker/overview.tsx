@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, BookOpen, ChevronDown, Info, Lightbulb, Loader2, Plus, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Info, Lightbulb, Loader2, Plus, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAdsSummaryAction } from "@/lib/actions/ads-control";
 import type { AdsSummary } from "@/lib/ai/ads-coach";
@@ -90,35 +90,49 @@ export function Toolbar({
 
 // ─── Finish setup ────────────────────────────────────────────────────
 
-export function SetupStrip({ items }: { items: SetupItem[] }) {
+/** Finish setup, as a short stacked checklist in the right column. */
+export function SetupChecklist({ items }: { items: SetupItem[] }) {
   const { openTab } = useAdsUi();
   const [hidden, setHidden] = useState(false);
   if (items.length === 0 || hidden) return null;
+  const rowCls =
+    "group flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-card-hover transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500";
+  const row = (s: SetupItem) => (
+    <>
+      <span className="size-4 shrink-0 rounded-full border-2 border-border" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-foreground">{s.title}</span>
+        {s.why && <span className="block text-xs text-text-muted line-clamp-1">{s.why}</span>}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-text-muted group-hover:text-foreground" aria-hidden />
+    </>
+  );
   return (
-    <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/50 border-l-4 border-l-status-yellow bg-card px-4 py-2.5" aria-label="Finish setup">
-      <p className="mr-1 text-sm font-semibold text-foreground">
-        Finish setup <span className="font-normal text-text-secondary">· {items.length} left, about a minute each</span>
-      </p>
-      {items.map((s) =>
-        s.href ? (
-          <Button key={s.id} asChild size="xs" variant="outline" title={s.why}>
-            <Link href={s.href}>{s.title}</Link>
-          </Button>
-        ) : (
-          <Button
-            key={s.id}
-            size="xs"
-            variant={s.id === "playbook" ? "default" : "outline"}
-            title={s.why}
-            onClick={() => (s.id === "guardrail" ? openTab("guardrails") : openTab("setup", s.id))}
-          >
-            {s.title}
-          </Button>
-        )
-      )}
-      <button onClick={() => setHidden(true)} className="ml-auto p-1 rounded-md text-text-muted hover:text-foreground" aria-label="Hide setup for now">
-        <X className="size-4" />
-      </button>
+    <section className="bg-card rounded-2xl border border-border/50 overflow-hidden" aria-label="Finish setup">
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Finish setup</h2>
+          <p className="text-xs text-text-muted">{items.length} left, about a minute each</p>
+        </div>
+        <button onClick={() => setHidden(true)} className="p-1 rounded-md text-text-muted hover:text-foreground" aria-label="Hide setup for now">
+          <X className="size-4" />
+        </button>
+      </div>
+      <ul className="divide-y divide-border/40 border-t border-border/40">
+        {items.map((s) => (
+          <li key={s.id}>
+            {s.href ? (
+              <Link href={s.href} className={rowCls}>
+                {row(s)}
+              </Link>
+            ) : (
+              <button type="button" className={rowCls} onClick={() => (s.id === "guardrail" ? openTab("guardrails") : openTab("setup", s.id))}>
+                {row(s)}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -199,71 +213,66 @@ export function Moves({
   };
 
   return (
-    <section className="bg-card rounded-2xl border border-border/50 p-5" aria-label="Today's moves">
+    <>
+    <section className="bg-card rounded-2xl border border-border/50 p-4" aria-label="Today's moves">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-500">
-            <Sparkles className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Today&apos;s moves</h2>
-            {loading ? (
-              <div className="mt-1.5 space-y-1.5" aria-busy="true">
-                <div className="h-4 w-72 max-w-full rounded bg-sidebar animate-pulse" />
-                <div className="h-3 w-96 max-w-full rounded bg-sidebar animate-pulse" />
-              </div>
-            ) : summary ? (
-              <>
-                <p className="mt-1 text-base font-semibold text-foreground">{summary.headline}</p>
-                <p className="text-sm text-text-secondary mt-0.5">{summary.summary}</p>
-              </>
-            ) : (
-              <p className="mt-1 text-sm text-text-secondary">
-                {coachError ?? (visible.length ? "Here is what to do first." : "Nothing needs you right now.")}
-              </p>
-            )}
-          </div>
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-foreground">Today&apos;s moves</h2>
+          {loading ? (
+            <div className="mt-2 space-y-1.5" aria-busy="true">
+              <div className="h-3.5 w-56 max-w-full rounded bg-sidebar animate-pulse" />
+              <div className="h-3 w-64 max-w-full rounded bg-sidebar animate-pulse" />
+            </div>
+          ) : summary ? (
+            <>
+              <p className="mt-1 text-sm font-medium text-foreground text-pretty">{summary.headline}</p>
+              <p className="text-xs text-text-secondary mt-1 text-pretty">{summary.summary}</p>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-text-secondary">
+              {coachError ?? (visible.length ? "Here is what to do first." : "Nothing needs you right now.")}
+            </p>
+          )}
         </div>
         {hasAccounts && (
-          <button onClick={() => load(true)} disabled={loading} className="p-1.5 rounded-md text-text-muted hover:text-foreground disabled:opacity-50" aria-label="Refresh the coach">
+          <button onClick={() => load(true)} disabled={loading} className="-mr-1 p-1.5 rounded-md text-text-muted hover:text-foreground disabled:opacity-50" aria-label="Refresh the coach">
             <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         )}
       </div>
 
       {visible.length > 0 && (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-3 space-y-2">
           {list.map((i) => (
-            <li key={i.id} className="group flex items-start gap-3 rounded-xl border border-border/50 p-3 hover:bg-card-hover transition-colors">
-              <span className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${SEV[i.severity].cls}`}>{SEV[i.severity].label}</span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">{i.title}</p>
-                <p className="text-xs text-text-secondary mt-0.5">{i.why}</p>
-                <p className="text-xs text-foreground/80 mt-1">
-                  <span className="font-medium">Fix:</span> {i.fix}
-                </p>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {i.action.kind !== "learn" && (
-                  <Button
-                    size="xs"
-                    variant={i.severity === "urgent" ? "default" : "outline"}
-                    onClick={() => act(i)}
-                    disabled={!!i.action.target && busyId === i.action.target.externalId}
-                  >
-                    {busyId && i.action.target?.externalId === busyId ? <Loader2 className="animate-spin" /> : null}
-                    {i.action.label}
-                  </Button>
-                )}
+            <li key={i.id} className="rounded-xl border border-border/50 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${SEV[i.severity].cls}`}>{SEV[i.severity].label}</span>
                 <button
                   onClick={() => setDismissed((d) => new Set(d).add(i.id))}
-                  className="p-1 rounded-md text-text-muted opacity-60 hover:opacity-100 hover:text-foreground"
+                  className="-mr-1 -mt-1 p-1 rounded-md text-text-muted opacity-60 hover:opacity-100 hover:text-foreground"
                   aria-label={`Dismiss: ${i.title}`}
                   title="Hide for now"
                 >
                   <X className="size-3.5" />
                 </button>
               </div>
+              <p className="mt-1.5 text-sm font-medium text-foreground">{i.title}</p>
+              <p className="text-xs text-text-secondary mt-0.5">{i.why}</p>
+              <p className="text-xs text-foreground/80 mt-1">
+                <span className="font-medium">Fix:</span> {i.fix}
+              </p>
+              {i.action.kind !== "learn" && (
+                <Button
+                  size="xs"
+                  className="mt-2.5"
+                  variant={i.severity === "urgent" ? "default" : "outline"}
+                  onClick={() => act(i)}
+                  disabled={!!i.action.target && busyId === i.action.target.externalId}
+                >
+                  {busyId && i.action.target?.externalId === busyId ? <Loader2 className="animate-spin" /> : null}
+                  {i.action.label}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -273,25 +282,26 @@ export function Moves({
           {showAll ? "Show fewer" : `Show ${visible.length - 3} more`}
         </button>
       )}
-
-      {summary && summary.ideas.length > 0 && (
-        <div className="mt-4 rounded-xl bg-sidebar/40 p-3">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Lightbulb className="size-3.5 text-status-yellow" /> Ad ideas for you
-          </p>
-          <ul className="mt-1.5 space-y-1">
-            {summary.ideas.map((idea) => (
-              <li key={idea} className="flex items-start justify-between gap-3 text-xs text-text-secondary">
-                <span>{idea}</span>
-                <button onClick={() => openWizard({ brief: idea })} className="shrink-0 font-medium text-primary-500 hover:underline">
-                  Make this ad
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
+
+    {summary && summary.ideas.length > 0 && (
+      <section className="bg-card rounded-2xl border border-border/50 p-4" aria-label="Ad ideas">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          <Lightbulb className="size-4 text-status-yellow" aria-hidden /> Ad ideas for you
+        </h2>
+        <ul className="mt-2 divide-y divide-border/40">
+          {summary.ideas.map((idea) => (
+            <li key={idea} className="py-2.5 first:pt-1 last:pb-0">
+              <p className="text-xs text-text-secondary text-pretty">{idea}</p>
+              <button onClick={() => openWizard({ brief: idea })} className="mt-1 text-xs font-medium text-primary-500 hover:underline">
+                Make this ad
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    </>
   );
 }
 
@@ -370,7 +380,7 @@ export function KpiTiles({
   const label = labelFor(resultKind);
   const salesBlind = resultKind === winResultKind(playbook.win.kind) && resultKind !== "conversation" && !hasPixel && kpis.results === 0;
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
       <Tile label="Spend" value={money(kpis.spend, currency)} delta={deltas.spend} goodWhen="none" help="What Meta charged for this period, in your account currency." />
       <Tile
         label={label.many.charAt(0).toUpperCase() + label.many.slice(1)}

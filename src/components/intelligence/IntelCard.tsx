@@ -145,11 +145,10 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
 
       {/* AI Recommendation */}
       {card.aiRecommendation && (
-        <div className="rounded-lg border border-primary-500/20 bg-primary-500/[0.07] p-3.5">
+        <div className="rounded-lg border border-border/50 bg-sidebar/60 p-3.5">
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-primary-500 text-sm">✦</span>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-primary-500">
-              Pulse Intelligence
+            <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-text-secondary">
+              What it means for you
             </span>
             <Badge variant={urgencyBadge[card.aiRecommendation.urgency]}>
               {card.aiRecommendation.urgency === "fyi"
@@ -168,9 +167,9 @@ export function IntelCard({ card, tenantSlug }: IntelCardProps) {
             <div className="mt-3">
               <Link
                 href={`/composer?angle=${composerAngle}`}
-                className="inline-flex items-center px-3.5 py-1.5 rounded-md text-xs font-medium border border-primary-500/30 bg-primary-500/15 text-primary-500 hover:bg-primary-500/25 transition-colors"
+                className="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-medium border border-border bg-card text-foreground hover:bg-card-hover transition-colors"
               >
-                Steal This →
+                Draft our version
               </Link>
             </div>
           )}
