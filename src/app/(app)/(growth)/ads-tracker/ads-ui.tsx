@@ -22,6 +22,12 @@ export interface WizardPrefill {
   nonce?: number;
 }
 
+export interface CriticPrefill {
+  primaryText?: string;
+  headline?: string;
+  nonce?: number;
+}
+
 interface Ctx {
   canEdit: boolean;
   currency: string;
@@ -31,6 +37,11 @@ interface Ctx {
   wizard: WizardPrefill | null;
   openWizard: (prefill?: WizardPrefill) => void;
   closeWizard: () => void;
+  critic: CriticPrefill | null;
+  /** Opens the critic tab with an ad already filled in. */
+  openCritic: (prefill: CriticPrefill) => void;
+  helpOpen: boolean;
+  setHelpOpen: (open: boolean) => void;
 }
 
 const AdsUiContext = createContext<Ctx | null>(null);
@@ -39,6 +50,8 @@ export function AdsUiProvider({ canEdit, currency, initialTab = "creatives", chi
   const [tab, setTab] = useState<AdsTab>(initialTab);
   const [focus, setFocus] = useState<string | null>(null);
   const [wizard, setWizard] = useState<WizardPrefill | null>(null);
+  const [critic, setCritic] = useState<CriticPrefill | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const openTab = useCallback((t: AdsTab, f?: string) => {
     setTab(t);
@@ -56,8 +69,15 @@ export function AdsUiProvider({ canEdit, currency, initialTab = "creatives", chi
       wizard,
       openWizard: (p) => setWizard({ ...(p ?? {}), nonce: Date.now() }),
       closeWizard: () => setWizard(null),
+      critic,
+      openCritic: (p) => {
+        setCritic({ ...p, nonce: Date.now() });
+        openTab("critic");
+      },
+      helpOpen,
+      setHelpOpen,
     }),
-    [canEdit, currency, tab, openTab, focus, wizard]
+    [canEdit, currency, tab, openTab, focus, wizard, critic, helpOpen]
   );
   return <AdsUiContext.Provider value={value}>{children}</AdsUiContext.Provider>;
 }

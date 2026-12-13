@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ExternalLink, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/Toaster";
-import { createAdImageUpload, launchAdAction, previewLaunchAction, turnOnLaunchAction, writeAdCopyAction } from "@/lib/actions/ads-control";
+import { createAdImageUpload, getLaunchReadinessAction, launchAdAction, type LaunchReadiness, previewLaunchAction, turnOnLaunchAction, writeAdCopyAction } from "@/lib/actions/ads-control";
 import { CTA_LABEL, CTA_OPTIONS, GOAL_INFO, HEADLINE_MAX, LAUNCH_GOALS, PRIMARY_TEXT_VISIBLE, suggestedDailyBudget, type LaunchGoal } from "@/lib/ads/launch-plan";
 import { money } from "@/lib/ads/metrics";
 import type { AdCopyOption } from "@/lib/ai/ads-coach";
@@ -69,6 +69,22 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const [done, setDone] = useState<{ launchId: string; campaignId?: string } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Ask Meta up front whether this login can create ads on the account, so a
+  // view-only role or a missing card shows here, not after four steps.
+  const [readiness, setReadiness] = useState<Record<string, LaunchReadiness | "checking">>({});
+  useEffect(() => {
+    if (!accountId || readiness[accountId]) return;
+    let live = true;
+    void Promise.resolve().then(() => live && setReadiness((r) => ({ ...r, [accountId]: "checking" })));
+    getLaunchReadinessAction(accountId).then((res) => {
+      if (live) setReadiness((r) => ({ ...r, [accountId]: res.success ? res.readiness : { ready: true, blockers: [] } }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [accountId, readiness]);
+  const ready = readiness[accountId];
+  const blocked = !!ready && ready !== "checking" && !ready.ready;
 
   const noPage = !profile.defaultPageId;
   const firstLine = primaryText.split("\n")[0] ?? "";
@@ -79,10 +95,10 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
     { ok: goal === "messages" || /^https:\/\//.test(link), label: "Link starts with https://" },
   ];
   const stepValid = [
-    !!account && !(GOAL_INFO[goal].needsPixel && !account.hasPixel),
+    !!account && !(GOAL_INFO[goal].needsPixel && !account.hasPixel) && !blocked,
     checks.every((c) => c.ok || ("soft" in c && c.soft)),
     budget >= 1000 && ageMin <= ageMax,
-    true,
+    !blocked,
   ];
   const weekly = targetCost ? Math.round((budget * 7) / targetCost) : null;
 
@@ -172,6 +188,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
 
       <div className="grid flex-1 overflow-y-auto md:grid-cols-[1fr_300px]">
         <div className="p-5 space-y-4">
+          {blocked && !done && <ReadinessNote state={ready} />}
           {noPage && !done && (
             <div className="rounded-lg bg-status-yellow/10 p-3 text-xs text-foreground">
               Pick the Facebook Page your ads run from first.{" "}
@@ -223,6 +240,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
                   </select>
                 </label>
               )}
+              {!blocked && <ReadinessNote state={ready} />}
               <p className="text-sm font-medium text-foreground">What should this ad get you?</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {LAUNCH_GOALS.map((g) => {
@@ -436,7 +454,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               Next
             </Button>
           ) : (
-            <Button size="sm" onClick={launch} disabled={launching || noPage || !image}>
+            <Button size="sm" onClick={launch} disabled={launching || noPage || !image || blocked}>
               {launching && <Loader2 className="animate-spin" />} {launchId ? "Try again" : "Create paused ad"}
             </Button>
           )}
@@ -450,4 +468,39 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
 function sanitizePreview(html: string): string {
   const m = /<iframe[^>]*src="(https:\/\/www\.facebook\.com\/ads\/api\/preview_iframe\.php\?[^"]+)"/i.exec(html);
   return m ? `<iframe src="${m[1]}" scrolling="yes" style="border:none"></iframe>` : "";
+}
+
+function ReadinessNote({ state }: { state: LaunchReadiness | "checking" | undefined }) {
+  if (!state || state === "checking") {
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-text-muted">
+        <Loader2 className="size-3.5 animate-spin" /> Checking this account can run new ads...
+      </p>
+    );
+  }
+  if (state.ready) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-status-green">
+        <CheckCircle2 className="size-3.5" /> Ready to launch on this account
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-status-red/30 bg-status-red/5 p-3">
+      {state.blockers.map((b) => (
+        <div key={b.title} className="text-xs">
+          <p className="flex items-center gap-1.5 font-semibold text-foreground">
+            <AlertTriangle className="size-3.5 text-status-red" /> {b.title}
+          </p>
+          <p className="mt-0.5 text-text-secondary">{b.fix}</p>
+          {b.href && (
+            <a href={b.href} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-primary-500 hover:underline">
+              Fix it in Meta <ExternalLink className="size-3" />
+            </a>
+          )}
+        </div>
+      ))}
+      <p className="text-[11px] text-text-muted">Pick another account in step 1 (Goal), or fix this in Meta and try again.</p>
+    </div>
+  );
 }
