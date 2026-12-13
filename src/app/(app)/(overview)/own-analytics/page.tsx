@@ -61,9 +61,9 @@ export default async function OwnAnalyticsPage() {
       ) : (
         <EmptyState
           icon={BarChart3}
+          illustration="analytics"
           title="No analytics yet"
           description="Import your Instagram, TikTok or LinkedIn export (the ZIP the app emails you) or a CSV. Pulse charts reach, saves and your top posts from it."
-          secondary={{ label: "Connect accounts for automatic stats", href: "/settings/social-publishing" }}
         />
       )}
     </div>

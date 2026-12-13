@@ -1,36 +1,40 @@
+// Daily trends, free: what each tenant's country is searching for today,
+// from Google Trends' public daily feed (one request per country, no key).
+// The AI judges each search against the tenant's brand voice and topics, and
+// only trends it rates high or medium fit are stored, so the Trends tab shows
+// a few useful angles instead of everything Nigeria googled.
+//
+// Per tenant: settings.trends.enabled = false switches it off;
+// settings.scout_config.country and .topics tune it (see lib/trends/config).
+// Replaces the Apify Instagram/TikTok hashtag scrape, which cost money and
+// returned nothing for most tenants.
+
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyFromRequest } from "@/lib/cron/auth";
 import { withCronRun } from "@/lib/cron/run-tracker";
 import { getBrandVoice } from "@/lib/ai/brand-voice";
 import { analyzeTrend } from "@/lib/ai/analyze-trend";
-import {
-  scrapeTikTokTopPosts,
-  type ScrapedTrend,
-} from "@/lib/scrape/tiktok-creative-center";
-import { scrapeInstagramTopPosts } from "@/lib/scrape/instagram-hashtag";
-import type { BrandVoice } from "@/lib/ai/brand-voice";
-import type { TrendApplicability } from "@/lib/types/trends";
-import {
-  canonicalTrendUrl,
-  effectivePostDate,
-  filterTrends,
-  readTrendKeywords,
-} from "@/lib/trends/quality";
-import { isProviderBlockedToday, noteProviderError } from "@/lib/providers/provider-blocks";
+import { fetchGoogleTrends, type GoogleTrend } from "@/lib/trends/google-trends";
+import { readTrendConfig } from "@/lib/trends/config";
+import { canonicalTrendUrl } from "@/lib/trends/quality";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-interface ScoutConfig {
-  instagram_hashtags?: string[];
-  tiktok_hashtags?: string[];
-}
+/** Searches judged per tenant per day: bounds the AI spend. */
+const PER_TENANT = 15;
+/** The same search term is not judged again for this many days. */
+const REPEAT_DAYS = 3;
 
 interface TenantRow {
   slug: string;
   name: string;
-  settings: ({ scout_config?: ScoutConfig } & Record<string, unknown>) | null;
+  settings: Record<string, unknown> | null;
+}
+
+function trendsUrl(country: string, term: string): string {
+  return `https://trends.google.com/trends/explore?geo=${country}&q=${encodeURIComponent(term)}`;
 }
 
 export async function POST(req: Request) {
@@ -40,274 +44,127 @@ export async function POST(req: Request) {
   }
 
   const result = await withCronRun("scrape-trends", async () => {
-  const admin = createAdminClient();
+    const admin = createAdminClient();
+    const summary = {
+      tenants: 0,
+      countries: [] as string[],
+      judged: 0,
+      inserted: 0,
+      skippedRepeat: 0,
+      skippedPoorFit: 0,
+      failed: 0,
+      errors: [] as Array<{ scope: string; message: string }>,
+    };
 
-  // Apify answered with a billing/quota/blocked error earlier today: skip
-  // without calling it again (Needs You already shows the block).
-  const blocked = await isProviderBlockedToday(admin, "apify");
-  if (blocked) {
-    return { status: "skipped" as const, rowsProcessed: 0, metadata: { note: "Apify blocked today", reason: blocked } };
-  }
+    const { data: tenants, error } = await admin.from("tenants").select("slug, name, settings");
+    if (error || !tenants) throw new Error(error?.message ?? "Failed to list tenants");
 
-  const summary = {
-    tenantsProcessed: 0,
-    scraped: 0,
-    inserted: 0,
-    skipped: 0,
-    droppedStale: 0,
-    droppedDuplicate: 0,
-    droppedOffTopic: 0,
-    apifyBlocked: null as string | null,
-    failed: 0,
-    errors: [] as { tenant: string; scope: string; message: string }[],
-    debug: {
-      hasApifyToken: !!process.env.APIFY_API_TOKEN,
-      tiktokActorId: process.env.APIFY_TIKTOK_ACTOR_ID ?? null,
-      instagramActorId: process.env.APIFY_INSTAGRAM_ACTOR_ID ?? null,
-      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "unknown",
-      scrapeJobsQueued: 0,
-    },
-  };
+    const feeds = new Map<string, Promise<GoogleTrend[]>>();
+    const since = new Date(Date.now() - REPEAT_DAYS * 86_400_000).toISOString();
 
-  const { data: tenants, error: tenantsErr } = await admin
-    .from("tenants")
-    .select("slug, name, settings");
-  if (tenantsErr || !tenants) {
-    throw new Error(tenantsErr?.message ?? "Failed to list tenants");
-  }
+    for (const tenant of tenants as TenantRow[]) {
+      const cfg = readTrendConfig(tenant.settings);
+      if (!cfg.enabled) continue;
+      summary.tenants += 1;
 
-  // Phase 1: scrape all platforms all tenants in parallel.
-  interface ScrapeJob {
-    tenant: TenantRow;
-    platform: "tiktok" | "instagram";
-    trends: ScrapedTrend[];
-    error?: string;
-  }
-
-  const scrapeJobs: Promise<ScrapeJob>[] = [];
-  for (const tenant of tenants as TenantRow[]) {
-    summary.tenantsProcessed += 1;
-    const cfg = tenant.settings?.scout_config ?? {};
-    if (cfg.tiktok_hashtags && cfg.tiktok_hashtags.length > 0) {
-      scrapeJobs.push(
-        scrapeTikTokTopPosts(cfg.tiktok_hashtags, { limitPerHashtag: 5 })
-          .then((trends) => ({ tenant, platform: "tiktok" as const, trends }))
-          .catch((err) => ({
-            tenant,
-            platform: "tiktok" as const,
-            trends: [],
-            error: err instanceof Error ? err.message : String(err),
-          }))
-      );
-    }
-    if (cfg.instagram_hashtags && cfg.instagram_hashtags.length > 0) {
-      scrapeJobs.push(
-        scrapeInstagramTopPosts(cfg.instagram_hashtags, { limitPerHashtag: 5 })
-          .then((trends) => ({ tenant, platform: "instagram" as const, trends }))
-          .catch((err) => ({
-            tenant,
-            platform: "instagram" as const,
-            trends: [],
-            error: err instanceof Error ? err.message : String(err),
-          }))
-      );
-    }
-  }
-
-  summary.debug.scrapeJobsQueued = scrapeJobs.length;
-  const scrapeResults = await Promise.all(scrapeJobs);
-  const jobSummaries: Array<{
-    tenant: string;
-    platform: string;
-    trendsReturned: number;
-    error?: string;
-  }> = [];
-  for (const job of scrapeResults) {
-    jobSummaries.push({
-      tenant: job.tenant.slug,
-      platform: job.platform,
-      trendsReturned: job.trends.length,
-      error: job.error,
-    });
-    if (job.error) {
-      const reason = await noteProviderError(admin, "apify", job.error);
-      if (reason) summary.apifyBlocked = reason;
-      summary.failed += 1;
-      summary.errors.push({
-        tenant: job.tenant.slug,
-        scope: `scrape:${job.platform}`,
-        message: job.error,
-      });
-      console.error(
-        `[cron/scrape-trends] scrape failed`,
-        { tenant: job.tenant.slug, platform: job.platform, message: job.error }
-      );
-    }
-    summary.scraped += job.trends.length;
-  }
-  (summary.debug as Record<string, unknown>).jobs = jobSummaries;
-
-  // Phase 1b: quality gate before any AI spend. Drop posts older than 14
-  // days, posts already stored for the tenant (canonical URL), and, when
-  // the tenant set settings.trends.mustMatchAny, posts that mention none of
-  // those words.
-  const now = new Date();
-  const seenByTenant = new Map<string, Set<string>>();
-  for (const job of scrapeResults) {
-    if (job.trends.length === 0) continue;
-    let seen = seenByTenant.get(job.tenant.slug);
-    if (!seen) {
-      seen = new Set<string>();
-      const since = new Date(now.getTime() - 90 * 86_400_000).toISOString();
-      const { data: existing } = await admin
-        .from("trend_scouts")
-        .select("external_url, canonical_url")
-        .eq("tenant_slug", job.tenant.slug)
-        .gte("captured_at", since)
-        .limit(2000);
-      for (const r of existing ?? []) {
-        const key = (r.canonical_url as string | null) ?? canonicalTrendUrl(r.external_url as string | null);
-        if (key) seen.add(key);
+      if (!feeds.has(cfg.country)) {
+        feeds.set(cfg.country, fetchGoogleTrends(cfg.country));
+        summary.countries.push(cfg.country);
       }
-      seenByTenant.set(job.tenant.slug, seen);
-    }
-    const keywords = readTrendKeywords(job.tenant.settings);
-    const { kept, rejected } = filterTrends(
-      job.trends.map((t) => ({
-        trend: t,
-        url: t.external_url,
-        title: t.title,
-        summary: t.summary,
-        hashtag: t.hashtag,
-        publishedAt: t.published_at ?? null,
-        capturedAt: now,
-      })),
-      { now, keywords, seenCanonical: seen }
-    );
-    for (const r of rejected) {
-      if (r.reason === "stale") summary.droppedStale += 1;
-      else if (r.reason === "duplicate") summary.droppedDuplicate += 1;
-      else summary.droppedOffTopic += 1;
-    }
-    for (const k of kept) {
-      const key = canonicalTrendUrl(k.url);
-      if (key) seen.add(key);
-    }
-    job.trends = kept.map((k) => ({
-      ...k.trend,
-      published_at: k.trend.published_at ?? effectivePostDate(k)?.toISOString(),
-    }));
-  }
+      let trends: GoogleTrend[];
+      try {
+        trends = await feeds.get(cfg.country)!;
+      } catch (err) {
+        summary.failed += 1;
+        summary.errors.push({ scope: `feed:${cfg.country}`, message: err instanceof Error ? err.message : String(err) });
+        continue;
+      }
 
-  // Phase 2: per job, analyze + persist. AI calls in parallel within a job.
-  for (const job of scrapeResults) {
-    if (job.trends.length === 0) continue;
-    try {
-      const voice = await getBrandVoice(job.tenant.slug);
+      const { data: recent } = await admin
+        .from("trend_scouts")
+        .select("title")
+        .eq("tenant_slug", tenant.slug)
+        .eq("source", "google_trends")
+        .gte("captured_at", since)
+        .limit(500);
+      const seen = new Set((recent ?? []).map((r) => String(r.title ?? "").toLowerCase()));
 
-      // Analyze all trends in parallel
+      const fresh = trends.filter((t) => {
+        if (seen.has(t.term.toLowerCase())) {
+          summary.skippedRepeat += 1;
+          return false;
+        }
+        return true;
+      }).slice(0, PER_TENANT);
+      if (fresh.length === 0) continue;
+
+      const voice = await getBrandVoice(tenant.slug);
       const analyses = await Promise.allSettled(
-        job.trends.map((trend) =>
+        fresh.map((t) =>
           analyzeTrend({
-            tenantSlug: job.tenant.slug,
-            tenantName: job.tenant.name,
+            tenantSlug: tenant.slug,
+            tenantName: tenant.name,
             voice,
-            platform: trend.platform,
-            summary: trend.summary,
-            hashtag: trend.hashtag,
-            metrics: {
-              views: trend.views,
-              likes: trend.likes,
-              comments: trend.comments,
-              engagement_rate: trend.engagement_rate,
-              trending_rank: trend.trending_rank,
-              region: trend.region,
-            } as Record<string, unknown>,
+            platform: "web",
+            focus: cfg.topics,
+            summary: [
+              `People in ${cfg.country} are searching "${t.term}"${t.approxTraffic ? ` (${t.approxTraffic} searches)` : ""} today.`,
+              t.newsTitle ? `Top story: ${t.newsTitle}${t.newsSource ? ` (${t.newsSource})` : ""}.` : "",
+            ].filter(Boolean).join(" "),
+            metrics: { trending_rank: t.rank, region: cfg.country, approx_traffic: t.approxTraffic },
           })
         )
       );
 
-      // Persist sequentially (DB is fast). Already deduped by canonical URL
-      // against everything stored for the tenant in the last 90 days.
-      for (let i = 0; i < job.trends.length; i++) {
-        const trend = job.trends[i];
-        const analysis = analyses[i];
-        try {
-          let ai_analysis = null;
-          let applicability: TrendApplicability | null = null;
-          if (analysis.status === "fulfilled") {
-            ai_analysis = analysis.value;
-            applicability = analysis.value.applicability;
-          }
-
-          const { error: insertErr } = await admin
-            .from("trend_scouts")
-            .insert({
-              tenant_slug: job.tenant.slug,
-              platform: trend.platform,
-              source: trend.source,
-              hashtag: trend.hashtag ?? null,
-              external_url: trend.external_url ?? null,
-              canonical_url: canonicalTrendUrl(trend.external_url),
-              published_at: trend.published_at ?? null,
-              title: trend.title,
-              summary: trend.summary,
-              metrics: {
-                views: trend.views,
-                likes: trend.likes,
-                comments: trend.comments,
-                engagement_rate: trend.engagement_rate,
-                trending_rank: trend.trending_rank,
-                region: trend.region,
-                owner_handle: trend.owner_handle,
-              },
-              ai_analysis,
-              applicability,
-            });
-          if (insertErr) throw insertErr;
-          summary.inserted += 1;
-        } catch (trendErr) {
+      for (let i = 0; i < fresh.length; i++) {
+        const t = fresh[i];
+        const a = analyses[i];
+        summary.judged += 1;
+        if (a.status !== "fulfilled") {
           summary.failed += 1;
-          const message =
-            trendErr instanceof Error ? trendErr.message : String(trendErr);
-          console.error("[cron/scrape-trends] trend insert failed", {
-            tenant: job.tenant.slug,
-            url: trend.external_url,
-            message,
-          });
-          summary.errors.push({
-            tenant: job.tenant.slug,
-            scope: `trend:${trend.hashtag ?? trend.external_url ?? "?"}`,
-            message,
-          });
+          summary.errors.push({ scope: `ai:${tenant.slug}`, message: String(a.reason) });
+          continue;
+        }
+        if (a.value.applicability !== "high" && a.value.applicability !== "medium") {
+          summary.skippedPoorFit += 1;
+          continue;
+        }
+        const url = t.newsUrl ?? trendsUrl(cfg.country, t.term);
+        const { error: insertErr } = await admin.from("trend_scouts").insert({
+          tenant_slug: tenant.slug,
+          platform: "web",
+          source: "google_trends",
+          hashtag: null,
+          external_url: url,
+          canonical_url: canonicalTrendUrl(url),
+          published_at: t.publishedAt,
+          title: t.term,
+          summary: t.newsTitle ?? `Trending search in ${cfg.country}`,
+          metrics: {
+            trending_rank: t.rank,
+            region: cfg.country,
+            views: t.trafficFloor ?? undefined,
+            approx_traffic: t.approxTraffic ?? undefined,
+            news_source: t.newsSource ?? undefined,
+          },
+          ai_analysis: a.value,
+          applicability: a.value.applicability,
+        });
+        if (insertErr) {
+          summary.failed += 1;
+          summary.errors.push({ scope: `insert:${tenant.slug}`, message: insertErr.message });
+        } else {
+          summary.inserted += 1;
         }
       }
-    } catch (tenantErr) {
-      summary.failed += 1;
-      const message =
-        tenantErr instanceof Error ? tenantErr.message : String(tenantErr);
-      console.error("[cron/scrape-trends] tenant job failed", {
-        tenant: job.tenant.slug,
-        platform: job.platform,
-        message,
-      });
-      summary.errors.push({
-        tenant: job.tenant.slug,
-        scope: `persist:${job.platform}`,
-        message,
-      });
     }
-  }
 
-  console.log("[cron/scrape-trends] complete", summary);
-    const status =
-      summary.failed === 0 ? "ok" : summary.inserted > 0 ? "partial" : "failed";
+    const status = summary.failed === 0 ? "ok" : summary.inserted > 0 ? "partial" : summary.judged > 0 ? "failed" : "ok";
     return { status, rowsProcessed: summary.inserted, metadata: summary };
   });
 
   return NextResponse.json(result.metadata ?? result);
 }
 
-// Vercel Cron invokes scheduled endpoints with GET; alias the handler so
-// the scheduler reaches it (previously 405ed, so these crons never ran).
+// Vercel Cron invokes scheduled endpoints with GET.
 export const GET = POST;

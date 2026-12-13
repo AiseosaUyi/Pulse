@@ -46,7 +46,7 @@ export function registerPublishingTools(server: McpServer) {
     {
       title: "Which social accounts can publish",
       description:
-        "Which social accounts (instagram, facebook, linkedin, tiktok, youtube) this workspace can publish to now, and how (composio, socialapi, direct). Read-only, no tokens.",
+        "Which social accounts (instagram, facebook, linkedin, tiktok, youtube) this workspace has connected. Pulse does not post: planned posts are posted by hand and recorded with pulse_record_published. Read-only, no tokens.",
       inputSchema: {},
     },
     async (_args, extra: ToolHandlerExtra) => {

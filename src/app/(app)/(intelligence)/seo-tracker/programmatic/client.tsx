@@ -30,6 +30,7 @@ import type {
   ProgrammaticPageRecord,
   TemplateVariable,
 } from "@/lib/types/programmatic";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 interface Props {
   tenantSlug: string;
@@ -107,18 +108,11 @@ export function ProgrammaticClient({ tenantSlug, templates, pages }: Props) {
       </div>
 
       {templates.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <p className="text-foreground font-semibold mb-1">No templates yet</p>
-          <p className="text-text-muted text-sm max-w-[480px] mx-auto">
-            Create your first template. Use variables to multiply one pattern
-            into many pages — e.g.{" "}
-            <code className="font-mono text-xs">{"{product} delivery in {location}"}</code>
-            {" "}with <code className="font-mono text-xs">product</code>: [beer,
-            wine, spirits] and{" "}
-            <code className="font-mono text-xs">location</code>: [Lagos, Abuja,
-            Port Harcourt] → 9 landing pages.
-          </p>
-        </div>
+        <EmptyState
+          illustration="seo"
+          title="No templates yet"
+          description={<>Create your first template. Variables turn one pattern into many pages, for example{" "}<code className="font-mono text-xs">{"{product} delivery in {location}"}</code> with 3 products and 3 cities makes 9 landing pages.</>}
+        />
       ) : (
         <div className="space-y-3">
           {templates.map((t) => {

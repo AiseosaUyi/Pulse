@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, FileText } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NewBlogPostModal } from "@/components/seo/NewBlogPostModal";
 import { BlogCard } from "@/components/seo/blog/BlogCard";
@@ -9,6 +9,7 @@ import { BlogSidePanel } from "@/components/seo/blog/BlogSidePanel";
 import type { BlogPostRecord } from "@/lib/types/blog-posts";
 import type { TenantSeoConfig } from "@/lib/seo/tenant-seo-config";
 import type { SucceededPublishTargets } from "@/lib/services/seo-publish-runs";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 /**
  * Phase D.1 flow:
@@ -63,14 +64,11 @@ export function BlogWriterClient({
       </div>
 
       {posts.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <FileText size={24} className="mx-auto text-text-muted mb-3" />
-          <h3 className="text-foreground font-semibold mb-1">No drafts yet</h3>
-          <p className="text-text-muted text-sm">
-            Click &quot;New draft&quot; — pick a keyword, type a title, or just
-            give context. Brand positioning applies automatically.
-          </p>
-        </div>
+        <EmptyState
+          illustration="seo"
+          title="No drafts yet"
+          description={<>Click &quot;New draft&quot;, then pick a keyword, type a title, or just give some context. Your brand positioning is applied for you.</>}
+        />
       ) : (
         <div className="space-y-3">
           {posts.map((p) => (

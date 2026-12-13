@@ -135,6 +135,7 @@ export function VideoPlansTab({
         <EmptyState
           compact
           icon={Film}
+          illustration="calendar"
           title="No video plans yet"
           description="A plan is a short video worked out for you: the hook, the shots and the caption, ready to film on a phone."
           action={{ label: "Plan 3 videos", onClick: onGenerate }}

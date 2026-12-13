@@ -43,6 +43,7 @@ export default async function CompetitionPage() {
       {competitors.length === 0 ? (
         <EmptyState
           icon={Swords}
+          illustration="intel"
           title="No competitors yet"
           description="Add the brands your customers compare you with. Pulse tracks what they post and where you can stand apart."
         >

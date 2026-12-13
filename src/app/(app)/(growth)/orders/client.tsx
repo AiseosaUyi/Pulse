@@ -119,7 +119,7 @@ export function OrdersClient({
           <Field label="Source">
             <input
               name="source"
-              placeholder="broadcast / post"
+              placeholder="instagram / post"
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
             />
           </Field>

@@ -105,8 +105,8 @@ export async function listPublishQueue(
   };
 }
 
-/** Mirrors the qstash-publish webhook's success write path, for a post
- * published manually (by a browser-driven agent) rather than via QStash.
+/** Records a post that someone published by hand (or a browser-driven agent),
+ * so it shows as posted with its link.
  * `source` is deliberately left untouched — see docs/API-V1.md deviations. */
 export async function recordManualPublish(
   client: SupabaseClient,

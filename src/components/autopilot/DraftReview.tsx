@@ -71,6 +71,7 @@ export function DraftReview({ drafts, mode }: { drafts: ReviewDraft[]; mode: Mod
       <EmptyState
         compact
         icon={Inbox}
+        illustration="inbox"
         title="Nothing waiting for approval"
         description="New drafts land here each morning for leads that have a checked email address. Add leads to get the first ones."
         action={{ label: "Go to leads", href: "/leads" }}

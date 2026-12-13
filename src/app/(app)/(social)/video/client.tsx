@@ -31,12 +31,11 @@ import type {
 } from "@/lib/services/video-projects";
 
 type Mode = ClipMode; // identity | continuity | replicate
-// `soon` marks a mode the provider can't serve yet (disabled in the picker, not
-// removed — so the capability is visible and flips on the day it lands).
-const MODES: { id: Mode; label: string; icon: typeof Sparkles; hint: string; soon?: boolean }[] = [
+// Video-to-video ("replicate") isn't offered: the PicsArt GenAI API has no
+// endpoint for it. Add it back here if a provider that supports it is wired in.
+const MODES: { id: Mode; label: string; icon: typeof Sparkles; hint: string }[] = [
   { id: "identity", label: "Prompt", icon: Sparkles, hint: "Describe it. Add a character for a consistent face." },
   { id: "continuity", label: "Image → Video", icon: ImageIcon, hint: "Upload a start (and optional end) frame + a prompt." },
-  { id: "replicate", label: "Recreate", icon: Clapperboard, hint: "Video-to-video isn't available on the PicsArt GenAI API yet — coming soon. For now, grab a frame from your reference and use Image → Video.", soon: true },
 ];
 
 const ASPECTS = ["9:16", "16:9", "1:1"] as const;
@@ -182,7 +181,7 @@ export function VideoStudioClient({
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-foreground">Video Studio</h1>
             <p className="text-sm text-text-muted mt-0.5">
-              Generate short-form video with consistent characters. Prompt it, animate a frame, or recreate a reference.
+              Generate short-form video with consistent characters. Prompt it, or animate a frame.
             </p>
           </div>
         </div>
@@ -205,24 +204,17 @@ export function VideoStudioClient({
         {/* ── Composer ─────────────────────────────────────────── */}
         <section className="lg:sticky lg:top-6 bg-card border border-border rounded-2xl p-4 space-y-4">
           {/* Mode tabs */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-background p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-background p-1">
             {MODES.map((m) => (
               <button
                 key={m.id}
-                onClick={() => !m.soon && setMode(m.id)}
-                disabled={m.soon}
-                title={m.soon ? "Coming soon" : undefined}
+                onClick={() => setMode(m.id)}
                 className={`relative flex flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium transition-colors ${
-                  m.soon
-                    ? "text-text-muted/50 cursor-not-allowed"
-                    : mode === m.id
-                      ? "bg-card text-primary-500 shadow-sm"
-                      : "text-text-muted hover:text-foreground"
+                  mode === m.id ? "bg-card text-primary-500 shadow-sm" : "text-text-muted hover:text-foreground"
                 }`}
               >
                 <m.icon size={16} />
                 {m.label}
-                {m.soon && <span className="absolute top-1 right-1 text-[8px] font-semibold uppercase tracking-wide text-text-muted/60">Soon</span>}
               </button>
             ))}
           </div>
@@ -381,6 +373,7 @@ export function VideoStudioClient({
             <EmptyState
               compact
               icon={Clapperboard}
+              illustration="vault"
               title="No videos made yet"
               description="Describe a short video on the left, or start from a plan, and press Generate. Every clip you make is kept here."
               secondary={{ label: "Get video plans", href: "/ai-content?tab=videos" }}

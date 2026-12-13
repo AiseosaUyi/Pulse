@@ -15,6 +15,8 @@ import { ConnectedAccountsSection } from "./connected-accounts";
 import { DriveSection } from "./drive-section";
 import { AdsIntegrationsSection } from "./ads-integrations-section";
 import { SiteDomainsSection } from "./site-domains-section";
+import { WhatsAppSection } from "./whatsapp-section";
+import { getWhatsappConnectionStatus } from "@/lib/services/whatsapp-status";
 import { SettingsPageHeading } from "../_shared";
 
 interface PageProps {
@@ -52,7 +54,7 @@ export default async function IntegrationsSettingsPage({
   }
 
   const params = await searchParams;
-  const [integrations, apiTokens, connectedAccounts, driveStatus, adAccounts, tiktokAdsConnections, tenantRecord] =
+  const [integrations, apiTokens, connectedAccounts, driveStatus, adAccounts, tiktokAdsConnections, tenantRecord, whatsappStatus] =
     await Promise.all([
       listIntegrations(tenant.slug),
       listApiTokens(tenant.slug),
@@ -61,6 +63,7 @@ export default async function IntegrationsSettingsPage({
       listAdAccountsForTenant(tenant.slug),
       listTikTokAdsConnectionsForTenant(tenant.slug),
       getTenant(tenant.slug),
+      getWhatsappConnectionStatus(tenant.slug),
     ]);
 
   const driveFlash = params.drive_connected
@@ -119,6 +122,10 @@ export default async function IntegrationsSettingsPage({
       </div>
       <div className="mt-6">
         <DriveSection status={driveStatus} flash={driveFlash} />
+      </div>
+      <div id="whatsapp" className="mt-6 scroll-mt-6">
+        <h2 className="text-sm font-semibold text-foreground mb-3">WhatsApp</h2>
+        <WhatsAppSection status={whatsappStatus} />
       </div>
       <div className="mt-6">
         <ConnectedAccountsSection

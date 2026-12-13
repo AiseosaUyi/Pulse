@@ -89,6 +89,7 @@ export function ContentTable({
     return (
       <EmptyState
         icon={FileVideo}
+        illustration="vault"
         title="No content in the pipeline yet"
         description="Upload photos and videos with the Upload button above. Each item then moves from draft to posted here."
         secondary={{ label: "Plan posts in the Composer", href: "/composer" }}

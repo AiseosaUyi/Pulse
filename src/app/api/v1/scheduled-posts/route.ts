@@ -2,9 +2,11 @@
 // approved somewhere else (Sippy Admin's marketing approvals).
 //
 // POST (publish:write): creates one scheduled_posts row, source 'api'.
-//   schedule=true and a connected account for the platform -> 'scheduled'
-//   and enqueued like a Composer post; otherwise it waits as a 'draft' for
-//   someone to add a picture and schedule it in Pulse. `externalRef` makes
+//   Pulse does not post to social accounts: the row is a plan. With
+//   schedule=true and a future time it is 'scheduled' (planned for that
+//   time); otherwise it waits as a 'draft'. Someone posts it by hand and
+//   records it through the manual publish queue (pulse_publish_queue,
+//   pulse_record_published). `externalRef` makes
 //   the call idempotent per tenant: a retry returns the existing row.
 //   `mediaUrls` (optional, https, up to 10 JPEG/PNG/WebP images) attaches
 //   images: each is copied into Pulse storage (R2) and its key stored in
@@ -20,9 +22,6 @@ import { z } from "zod";
 import { requireApiContext } from "@/lib/api/context";
 import { corsHeaders, corsPreflight } from "@/lib/api/cors";
 import { apiError, apiOk } from "@/lib/api/respond";
-import { enqueueAt, isQStashConfigured, QSTASH_MAX_DELAY_DAYS } from "@/lib/qstash";
-import { appUrl } from "@/lib/integrations/platform-oauth";
-import { isPlatformConnected } from "@/lib/services/publish-readiness";
 import {
   MAX_POST_MEDIA,
   RemoteMediaError,
@@ -141,16 +140,10 @@ export async function POST(req: Request) {
     }
   }
 
-  // Only schedule when a time was given, it is in the future and the
-  // tenant has an account connected for that platform. Otherwise the post
-  // waits as a draft, so nothing fails silently at publish time.
+  // Planned for a time only when one was given and it is in the future.
   let scheduledFor: Date | null = b.scheduledFor ? new Date(b.scheduledFor) : null;
   let schedule = Boolean(b.schedule && scheduledFor && scheduledFor.getTime() > Date.now());
   if (NEEDS_MEDIA.has(b.platform) && !mediaPaths.length) schedule = false;
-  // Connected means what the publish webhook can use: a Composio connection
-  // or a platform_connections row (an Instagram account connected through
-  // Composio used to leave every API post as a draft).
-  if (schedule && !(await isPlatformConnected(admin, tenantSlug, b.platform))) schedule = false;
   if (!scheduledFor || Number.isNaN(scheduledFor.getTime())) scheduledFor = new Date();
 
   const { data: row, error } = await admin
@@ -170,21 +163,6 @@ export async function POST(req: Request) {
     .select(SELECT)
     .single();
   if (error || !row) return apiError(500, error?.message ?? "Insert failed", headers);
-
-  const daysUntil = (scheduledFor.getTime() - Date.now()) / 86_400_000;
-  if (schedule && isQStashConfigured() && daysUntil <= QSTASH_MAX_DELAY_DAYS) {
-    try {
-      const msgId = await enqueueAt({
-        // Same webhook the Composer uses for every platform, Instagram included.
-        url: appUrl("/api/webhooks/qstash-publish"),
-        body: { scheduledPostId: (row as Row).id, tenantSlug, platform: b.platform },
-        notBefore: scheduledFor,
-      });
-      await admin.from("scheduled_posts").update({ qstash_message_id: msgId }).eq("id", (row as Row).id);
-    } catch {
-      // The schedule-flush cron re-enqueues scheduled rows with no message id.
-    }
-  }
 
   return apiOk({ data: out(row as Row) }, headers, 201);
 }

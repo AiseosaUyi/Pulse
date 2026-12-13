@@ -9,7 +9,7 @@ import { TrendCard } from "@/components/trends/TrendCard";
 import { AddTrendModal } from "@/components/trends/AddTrendModal";
 import type { TrendScout } from "@/lib/types/trends";
 
-type Filter = "all" | "tiktok" | "instagram" | "twitter";
+type Filter = "all" | "web" | "tiktok" | "instagram" | "twitter";
 
 export function ViralTrendsClient({
   trends,
@@ -36,7 +36,7 @@ export function ViralTrendsClient({
     <>
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div className="flex items-center gap-1 p-0.5 bg-sidebar rounded-full border border-border/50">
-          {(["all", "tiktok", "instagram", "twitter"] as const).map((f) => (
+          {(["all", "web", "tiktok", "instagram", "twitter"] as const).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -46,7 +46,7 @@ export function ViralTrendsClient({
                   : "text-text-muted hover:text-foreground"
               }`}
             >
-              {f === "twitter" ? "Twitter/X" : f}
+              {f === "twitter" ? "Twitter/X" : f === "web" ? "Searches" : f}
             </button>
           ))}
         </div>
@@ -73,8 +73,9 @@ export function ViralTrendsClient({
       {trends.length === 0 ? (
         <EmptyState
           icon={TrendingUp}
+          illustration="intel"
           title="No trends tracked yet"
-          description="Seen a post blowing up that fits us? Add it and Pulse explains why it took off and how we could do our own version."
+          description="Each morning Pulse checks what people are searching for and keeps the trends you can join. You can also add a post you saw blowing up, and Pulse explains why and how to do your own version."
           action={{ label: "Add a trend", onClick: () => setAdding(true) }}
         />
       ) : filtered.length === 0 ? (

@@ -1,7 +1,7 @@
-// GET (publish:read): which social accounts this workspace can publish to,
-// checked the same way the publish webhook picks a provider (Composio, then
-// SocialAPI or a direct sign-in). Lets a caller such as Sippy Admin tell a
-// person "connect Instagram first" before it hands a post over. No tokens.
+// GET (publish:read): which social accounts this workspace has connected
+// (Composio, else a saved connection). Pulse does not post; a planned post is
+// posted by hand and recorded. Kept so callers such as Sippy Admin keep
+// working. No tokens.
 
 import { requireApiContext } from "@/lib/api/context";
 import { corsHeaders, corsPreflight } from "@/lib/api/cors";

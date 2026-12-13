@@ -135,6 +135,7 @@ export default async function ContentPage({
               <div className="p-4">
                 <EmptyState
                   icon={Sparkles}
+                  illustration="calendar"
                   title="No post ideas ready yet"
                   description="Ideas come from your brand audit and from competitor posts and trends in the Intel feed. Generate a batch, or write a brief yourself."
                   action={{ label: "Get ideas from the Intel feed", href: "/intel-feed" }}
