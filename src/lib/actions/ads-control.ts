@@ -1,0 +1,471 @@
+"use server";
+
+// Actions behind the Ads page: change live ads, save the business profile,
+// launch a new ad, and the two AI helpers.
+//
+// Every action that touches a live ad account:
+//   1. needs a signed-in owner or admin of the current tenant,
+//   2. loads the ad account by id AND tenant (tenant isolation),
+//   3. checks the target object belongs to that account,
+//   4. calls the platform, then updates the local row, then writes
+//      ad_change_log (also on failure).
+// Nothing here throws to the client: failures come back as { success:false }.
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { requireUser, getCurrentTenant } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { resolveConnectionById } from "@/lib/composio/resolve-alias";
+import { decryptToken } from "@/lib/integrations/platform-crypto";
+import { BudgetMismatchError, listMetaPages, setMetaObjectStatus, updateMetaCampaignBudget, verifyMetaCampaignBudget, getMetaAdPreview } from "@/lib/composio/ads-executors";
+import { pauseTikTokCampaign, resumeTikTokCampaign, setTikTokAdGroupStatus } from "@/lib/integrations/tiktok-ads";
+import { canChangeLiveAds, checkBudgetChange } from "@/lib/ads/control-guards";
+import { adsProfileSchema, parseAdsProfile, type AdsProfile } from "@/lib/ads/profile";
+import { launchInputSchema, type LaunchGoal, type LaunchInput } from "@/lib/ads/launch-plan";
+import { runAdLaunch, type LaunchSteps } from "@/lib/ads/launch-runner";
+import { createR2PresignedPut, r2PublicUrl } from "@/lib/storage/r2";
+import { summarizeAds, writeAdCopy, type AdCopyOption, type AdsSummary } from "@/lib/ai/ads-coach";
+import { getAdsDashboard } from "@/lib/services/ads-dashboard";
+import { RESULT_LABEL, count, money, pct } from "@/lib/ads/metrics";
+
+type Result<T = object> = ({ success: true } & T) | { success: false; error: string };
+type Level = "campaign" | "adset" | "ad";
+
+const PATH = "/ads-tracker";
+
+async function gate(): Promise<Result<{ userId: string; tenantSlug: string; tenantName: string }>> {
+  const user = await requireUser();
+  const tenant = await getCurrentTenant();
+  if (!tenant) return { success: false, error: "No workspace selected" };
+  const role = canChangeLiveAds(tenant.role);
+  if (!role.ok) return { success: false, error: role.error };
+  return { success: true, userId: user.id, tenantSlug: tenant.slug, tenantName: tenant.name };
+}
+
+interface AccountRow {
+  id: string;
+  platform: "meta" | "tiktok";
+  external_account_id: string;
+  connected_account_id: string | null;
+  tiktok_connection_id: string | null;
+  meta_pixel_id: string | null;
+  currency: string | null;
+}
+
+async function loadAccount(tenantSlug: string, adAccountId: string): Promise<AccountRow | null> {
+  const { data } = await createAdminClient()
+    .from("ad_accounts")
+    .select("id, platform, external_account_id, connected_account_id, tiktok_connection_id, meta_pixel_id, currency")
+    .eq("id", adAccountId)
+    .eq("tenant_slug", tenantSlug)
+    .maybeSingle();
+  return (data as AccountRow | null) ?? null;
+}
+
+/** The local row for the target, proving it belongs to this account and tenant. */
+async function loadTarget(tenantSlug: string, adAccountId: string, level: Level, externalId: string) {
+  const admin = createAdminClient();
+  if (level === "campaign") {
+    const { data } = await admin
+      .from("ad_campaigns")
+      .select("id, status, budget_mode, budget_amount, name")
+      .eq("tenant_slug", tenantSlug)
+      .eq("ad_account_id", adAccountId)
+      .eq("external_id", externalId)
+      .maybeSingle();
+    return data ? { table: "ad_campaigns" as const, ...data } : null;
+  }
+  if (level === "adset") {
+    const { data } = await admin
+      .from("ad_sets")
+      .select("id, status, name, ad_campaigns!inner(ad_account_id)")
+      .eq("tenant_slug", tenantSlug)
+      .eq("external_id", externalId)
+      .eq("ad_campaigns.ad_account_id", adAccountId)
+      .maybeSingle();
+    return data ? { table: "ad_sets" as const, id: data.id, status: data.status, name: data.name, budget_mode: null, budget_amount: null } : null;
+  }
+  const { data } = await admin
+    .from("ads")
+    .select("id, status, name, ad_sets!inner(ad_campaigns!inner(ad_account_id))")
+    .eq("tenant_slug", tenantSlug)
+    .eq("external_id", externalId)
+    .eq("ad_sets.ad_campaigns.ad_account_id", adAccountId)
+    .maybeSingle();
+  return data ? { table: "ads" as const, id: data.id, status: data.status, name: data.name, budget_mode: null, budget_amount: null } : null;
+}
+
+async function logChange(row: {
+  tenantSlug: string;
+  adAccountId: string;
+  level: Level;
+  externalId: string;
+  changeType: "status" | "budget";
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  userId: string;
+  source: "user" | "insight";
+  ok: boolean;
+  error?: string;
+}) {
+  // Best effort: a missing log table (migration not run yet) must not undo a change that already happened.
+  await createAdminClient()
+    .from("ad_change_log")
+    .insert({
+      tenant_slug: row.tenantSlug,
+      ad_account_id: row.adAccountId,
+      level: row.level,
+      external_id: row.externalId,
+      change_type: row.changeType,
+      before: row.before,
+      after: row.after,
+      source: row.source,
+      actor_user_id: row.userId,
+      ok: row.ok,
+      error: row.error ?? null,
+    })
+    .then(
+      () => undefined,
+      () => undefined
+    );
+}
+
+function platformError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/permission|not authorized|access/i.test(msg)) return "Meta refused the change. Reconnect your ad account with an admin login.";
+  return msg.replace(/^Composio tool \S+ failed: /, "Meta said: ").slice(0, 240);
+}
+
+async function tiktokToken(account: AccountRow): Promise<string> {
+  const { data } = await createAdminClient()
+    .from("tiktok_ads_connections")
+    .select("access_token_enc, status")
+    .eq("id", account.tiktok_connection_id ?? "")
+    .maybeSingle();
+  if (!data || data.status !== "active") throw new Error("TikTok connection is no longer active");
+  return decryptToken(data.access_token_enc);
+}
+
+// ─── Status ──────────────────────────────────────────────────────────
+
+export async function setAdObjectStatus(input: {
+  adAccountId: string;
+  level: Level;
+  externalId: string;
+  status: "active" | "paused";
+  source?: "user" | "insight";
+}): Promise<Result<{ status: "active" | "paused" }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, input.adAccountId);
+  if (!account) return { success: false, error: "Ad account not found" };
+  const target = await loadTarget(g.tenantSlug, account.id, input.level, input.externalId);
+  if (!target) return { success: false, error: "That campaign is not on this account. Refresh and try again." };
+
+  const base = {
+    tenantSlug: g.tenantSlug,
+    adAccountId: account.id,
+    level: input.level,
+    externalId: input.externalId,
+    changeType: "status" as const,
+    before: { status: target.status },
+    after: { status: input.status },
+    userId: g.userId,
+    source: input.source ?? "user",
+  };
+
+  try {
+    if (account.platform === "meta") {
+      const conn = await resolveConnectionById(account.connected_account_id ?? "");
+      if (!conn) return { success: false, error: "The Meta connection is no longer active. Reconnect it in Settings." };
+      await setMetaObjectStatus(conn, input.externalId, input.status === "active" ? "ACTIVE" : "PAUSED");
+    } else {
+      const token = await tiktokToken(account);
+      if (input.level === "campaign") {
+        if (input.status === "active") await resumeTikTokCampaign(token, account.external_account_id, input.externalId);
+        else await pauseTikTokCampaign(token, account.external_account_id, input.externalId);
+      } else if (input.level === "adset") {
+        await setTikTokAdGroupStatus(token, account.external_account_id, [input.externalId], input.status === "active" ? "ENABLE" : "DISABLE");
+      } else {
+        return { success: false, error: "Pausing single TikTok ads isn't supported yet. Pause the ad group instead." };
+      }
+    }
+  } catch (err) {
+    const error = platformError(err);
+    await logChange({ ...base, ok: false, error });
+    return { success: false, error };
+  }
+
+  await createAdminClient()
+    .from(target.table)
+    .update({ status: input.status, effective_status: input.status === "active" ? "ACTIVE" : "PAUSED", updated_at: new Date().toISOString() })
+    .eq("id", target.id);
+  await logChange({ ...base, ok: true });
+  revalidatePath(PATH);
+  return { success: true, status: input.status };
+}
+
+// ─── Budget ──────────────────────────────────────────────────────────
+
+export async function changeCampaignBudget(input: {
+  adAccountId: string;
+  externalId: string;
+  newAmount: number;
+  source?: "user" | "insight";
+}): Promise<Result<{ before: number; after: number }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, input.adAccountId);
+  if (!account) return { success: false, error: "Ad account not found" };
+  const target = await loadTarget(g.tenantSlug, account.id, "campaign", input.externalId);
+  if (!target) return { success: false, error: "That campaign is not on this account. Refresh and try again." };
+
+  const current = target.budget_amount == null ? null : Number(target.budget_amount);
+  const check = checkBudgetChange({ budgetMode: target.budget_mode, current, next: input.newAmount, currency: account.currency ?? "NGN" });
+  if (!check.ok) return { success: false, error: check.error };
+  if (account.platform !== "meta") return { success: false, error: "Change TikTok budgets in TikTok Ads Manager for now." };
+
+  const newAmount = Math.round(input.newAmount);
+  const base = {
+    tenantSlug: g.tenantSlug,
+    adAccountId: account.id,
+    level: "campaign" as const,
+    externalId: input.externalId,
+    changeType: "budget" as const,
+    before: { budget: current, mode: target.budget_mode },
+    after: { budget: newAmount, mode: target.budget_mode },
+    userId: g.userId,
+    source: input.source ?? "user",
+  };
+
+  try {
+    const conn = await resolveConnectionById(account.connected_account_id ?? "");
+    if (!conn) return { success: false, error: "The Meta connection is no longer active. Reconnect it in Settings." };
+    const mode = target.budget_mode === "daily" ? "daily" : "lifetime";
+    await updateMetaCampaignBudget(conn, input.externalId, mode, newAmount * 100);
+    try {
+      await verifyMetaCampaignBudget(conn, input.externalId, newAmount);
+    } catch (check) {
+      if (!(check instanceof BudgetMismatchError) || current == null) throw check;
+      // Meta stored the wrong amount: put the old budget back, and if that
+      // does not stick either, pause so nothing overspends.
+      let restored = false;
+      try {
+        await updateMetaCampaignBudget(conn, input.externalId, mode, current * 100);
+        await verifyMetaCampaignBudget(conn, input.externalId, current);
+        restored = true;
+      } catch {
+        await setMetaObjectStatus(conn, input.externalId, "PAUSED").catch(() => undefined);
+      }
+      throw new Error(
+        restored
+          ? `Meta saved a different amount than asked, so Pulse put the budget back to ${current}. Change it in Ads Manager for now.`
+          : "Meta saved a different budget than asked and it could not be put back, so Pulse paused the campaign. Check it in Ads Manager."
+      );
+    }
+  } catch (err) {
+    const error = platformError(err);
+    await logChange({ ...base, ok: false, error });
+    return { success: false, error };
+  }
+
+  await createAdminClient()
+    .from("ad_campaigns")
+    .update({ budget_amount: newAmount, updated_at: new Date().toISOString() })
+    .eq("id", target.id);
+  await logChange({ ...base, ok: true });
+  revalidatePath(PATH);
+  return { success: true, before: current ?? 0, after: newAmount };
+}
+
+// ─── Business profile ────────────────────────────────────────────────
+
+export async function saveAdsProfile(input: Partial<AdsProfile>): Promise<Result> {
+  const g = await gate();
+  if (!g.success) return g;
+  const admin = createAdminClient();
+  const { data: tenant } = await admin.from("tenants").select("settings").eq("slug", g.tenantSlug).single();
+  const settings = (tenant?.settings ?? {}) as Record<string, unknown>;
+  const merged = { ...parseAdsProfile(settings.ads), ...input };
+  const parsed = adsProfileSchema.safeParse(merged);
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Check the values and try again" };
+  // Merge so other keys under settings.ads (e.g. the coach cache) survive.
+  const nextAds = { ...((settings.ads as Record<string, unknown>) ?? {}), ...parsed.data };
+  const { error } = await admin
+    .from("tenants")
+    .update({ settings: { ...settings, ads: nextAds } })
+    .eq("slug", g.tenantSlug);
+  if (error) return { success: false, error: error.message };
+  revalidatePath(PATH);
+  return { success: true };
+}
+
+export async function listAdPagesAction(adAccountId: string): Promise<Result<{ pages: Array<{ id: string; name: string }> }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, adAccountId);
+  if (!account || account.platform !== "meta") return { success: false, error: "Pick a Meta ad account first" };
+  try {
+    const conn = await resolveConnectionById(account.connected_account_id ?? "");
+    if (!conn) return { success: false, error: "The Meta connection is no longer active" };
+    return { success: true, pages: await listMetaPages(conn, account.external_account_id) };
+  } catch (err) {
+    return { success: false, error: platformError(err) };
+  }
+}
+
+// ─── Launch ──────────────────────────────────────────────────────────
+
+const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+export async function createAdImageUpload(input: { contentType: string; size: number }): Promise<Result<{ key: string; url: string }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const ext = IMAGE_TYPES[input.contentType];
+  if (!ext) return { success: false, error: "Use a JPG, PNG or WebP image" };
+  if (input.size > 30 * 1024 * 1024) return { success: false, error: "Images must be under 30 MB" };
+  const key = `ads/${g.tenantSlug}/${new Date().toISOString().slice(0, 7).replace("-", "")}/${randomUUID()}.${ext}`;
+  try {
+    return { success: true, key, url: await createR2PresignedPut(key, input.contentType) };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Could not start the upload" };
+  }
+}
+
+export async function launchAdAction(
+  raw: Omit<LaunchInput, "imageUrl"> & { imageKey: string; launchId?: string | null }
+): Promise<Result<{ launchId: string; steps: LaunchSteps }> | { success: false; error: string; launchId?: string }> {
+  const g = await gate();
+  if (!g.success) return g;
+  if (!raw.imageKey.startsWith(`ads/${g.tenantSlug}/`)) return { success: false, error: "Upload the image again" };
+  const parsed = launchInputSchema.safeParse({ ...raw, imageUrl: r2PublicUrl(raw.imageKey) });
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Check the form" };
+  const account = await loadAccount(g.tenantSlug, parsed.data.adAccountId);
+  if (!account) return { success: false, error: "Ad account not found" };
+  if (account.platform !== "meta") return { success: false, error: "Launching is available for Meta accounts only" };
+  if (parsed.data.goal === "sales" && !account.meta_pixel_id) return { success: false, error: "Sales ads need the Meta pixel. Pick Site visits or set up tracking first." };
+
+  const admin = createAdminClient();
+  let launchId = raw.launchId ?? null;
+  if (launchId) {
+    // Retry: only a failed launch of this tenant can resume.
+    const { data } = await admin.from("ad_launches").select("id, status").eq("id", launchId).eq("tenant_slug", g.tenantSlug).maybeSingle();
+    if (!data || data.status === "created") launchId = null;
+  }
+  if (!launchId) {
+    const { data, error } = await admin
+      .from("ad_launches")
+      .insert({ tenant_slug: g.tenantSlug, ad_account_id: account.id, created_by: g.userId, input: parsed.data, status: "pending" })
+      .select("id")
+      .single();
+    if (error || !data) return { success: false, error: error?.message.includes("ad_launches") ? "Launching needs database update 124. Ask the owner to run it." : (error?.message ?? "Could not start") };
+    launchId = data.id as string;
+  }
+
+  const res = await runAdLaunch(launchId, g.tenantSlug);
+  revalidatePath(PATH);
+  return res.ok ? { success: true, launchId, steps: res.steps } : { success: false, error: res.error, launchId };
+}
+
+/** Turn on a launched ad: campaign, ad set and ad all go ACTIVE. */
+export async function turnOnLaunchAction(launchId: string): Promise<Result> {
+  const g = await gate();
+  if (!g.success) return g;
+  const admin = createAdminClient();
+  const { data: launch } = await admin.from("ad_launches").select("ad_account_id, steps, status").eq("id", launchId).eq("tenant_slug", g.tenantSlug).maybeSingle();
+  if (!launch || launch.status !== "created") return { success: false, error: "This ad isn't ready yet" };
+  const account = await loadAccount(g.tenantSlug, launch.ad_account_id as string);
+  if (!account) return { success: false, error: "Ad account not found" };
+  const steps = launch.steps as LaunchSteps;
+  try {
+    const conn = await resolveConnectionById(account.connected_account_id ?? "");
+    if (!conn) return { success: false, error: "The Meta connection is no longer active" };
+    for (const id of [steps.adId, steps.adSetId, steps.campaignId]) if (id) await setMetaObjectStatus(conn, id, "ACTIVE");
+  } catch (err) {
+    return { success: false, error: platformError(err) };
+  }
+  await logChange({
+    tenantSlug: g.tenantSlug,
+    adAccountId: account.id,
+    level: "campaign",
+    externalId: steps.campaignId ?? "",
+    changeType: "status",
+    before: { status: "paused" },
+    after: { status: "active", launchId },
+    userId: g.userId,
+    source: "user",
+    ok: true,
+  });
+  revalidatePath(PATH);
+  return { success: true };
+}
+
+export async function previewLaunchAction(launchId: string): Promise<Result<{ html: string | null }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const admin = createAdminClient();
+  const { data: launch } = await admin.from("ad_launches").select("ad_account_id, steps").eq("id", launchId).eq("tenant_slug", g.tenantSlug).maybeSingle();
+  const adId = (launch?.steps as LaunchSteps | undefined)?.adId;
+  if (!launch || !adId) return { success: false, error: "No ad to preview yet" };
+  const account = await loadAccount(g.tenantSlug, launch.ad_account_id as string);
+  const conn = account ? await resolveConnectionById(account.connected_account_id ?? "") : null;
+  if (!conn) return { success: false, error: "The Meta connection is no longer active" };
+  try {
+    return { success: true, html: await getMetaAdPreview(conn, adId) };
+  } catch (err) {
+    return { success: false, error: platformError(err) };
+  }
+}
+
+// ─── AI helpers ──────────────────────────────────────────────────────
+
+export async function writeAdCopyAction(input: { goal: LaunchGoal; brief: string; cities: string[] }): Promise<Result<{ options: AdCopyOption[] }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  try {
+    const options = await writeAdCopy({ tenantSlug: g.tenantSlug, tenantName: g.tenantName, goal: input.goal, brief: input.brief.slice(0, 1000), cities: input.cities.slice(0, 10) });
+    return { success: true, options };
+  } catch {
+    return { success: false, error: "Couldn't write copy right now. Try again in a minute." };
+  }
+}
+
+/** The coach's read of the period. Cached per tenant, period and day in settings.ads.coachCache. */
+export async function getAdsSummaryAction(input: { period: string; accountId: string | null; refresh?: boolean }): Promise<Result<{ summary: AdsSummary }>> {
+  const user = await requireUser();
+  void user;
+  const tenant = await getCurrentTenant();
+  if (!tenant) return { success: false, error: "No workspace selected" };
+  if (tenant.role === "support") return { success: false, error: "Not available for this role" };
+
+  const admin = createAdminClient();
+  const day = new Date().toISOString().slice(0, 10);
+  const cacheKey = `${input.period}|${input.accountId ?? "all"}|${day}`;
+  const { data: t } = await admin.from("tenants").select("settings").eq("slug", tenant.slug).single();
+  const settings = (t?.settings ?? {}) as Record<string, unknown>;
+  const ads = (settings.ads ?? {}) as Record<string, unknown>;
+  const cache = (ads.coachCache ?? {}) as { key?: string; summary?: AdsSummary };
+  if (!input.refresh && cache.key === cacheKey && cache.summary) return { success: true, summary: cache.summary };
+
+  try {
+    const d = await getAdsDashboard(tenant.slug, { period: input.period, accountId: input.accountId });
+    const label = RESULT_LABEL[d.mainResultKind];
+    const facts = [
+      `Spend ${money(d.kpis.spend, d.currency)}${d.deltas.spend != null ? ` (${d.deltas.spend > 0 ? "up" : "down"} ${pct(Math.abs(d.deltas.spend), 0)} on the previous period)` : ""}`,
+      `${count(d.kpis.results)} ${label.many}${d.kpis.costPerResult != null ? ` at ${money(d.kpis.costPerResult, d.currency)} each` : ""}`,
+      d.kpis.linkCtr != null ? `Link click rate ${pct(d.kpis.linkCtr, 2)}` : "",
+      d.kpis.landingRate != null ? `${pct(d.kpis.landingRate, 0)} of link clicks loaded the site` : "",
+      d.business.targetCost ? `Target cost per sale or lead ${money(d.business.targetCost, d.currency)}` : "No target cost set",
+      `${d.campaigns.filter((c) => c.status === "active").length} active campaigns of ${d.campaigns.length}`,
+      d.hasPixel ? "Meta pixel connected" : "No Meta pixel connected",
+    ].filter(Boolean);
+    const summary = await summarizeAds({ tenantSlug: tenant.slug, tenantName: tenant.name, periodLabel: d.period.label, facts, insights: d.insights });
+    await admin
+      .from("tenants")
+      .update({ settings: { ...settings, ads: { ...ads, coachCache: { key: cacheKey, summary } } } })
+      .eq("slug", tenant.slug);
+    return { success: true, summary };
+  } catch {
+    return { success: false, error: "The coach is busy. Your numbers and moves below are still up to date." };
+  }
+}
