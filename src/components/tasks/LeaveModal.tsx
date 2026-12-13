@@ -89,8 +89,8 @@ export function LeaveModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div>
-            <label className="font-semibold text-foreground uppercase tracking-wider block mb-1">
-              Team Member
+            <label className="font-semibold text-foreground block mb-1">
+              Team member
             </label>
             <select
               value={personId}
@@ -108,8 +108,8 @@ export function LeaveModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-foreground uppercase tracking-wider block mb-1">
-                Starts On *
+              <label className="font-semibold text-foreground block mb-1">
+                Starts on *
               </label>
               <Input
                 type="date"
@@ -121,8 +121,8 @@ export function LeaveModal({
             </div>
 
             <div>
-              <label className="font-semibold text-foreground uppercase tracking-wider block mb-1">
-                Ends On *
+              <label className="font-semibold text-foreground block mb-1">
+                Ends on *
               </label>
               <Input
                 type="date"
@@ -135,7 +135,7 @@ export function LeaveModal({
           </div>
 
           <div>
-            <label className="font-semibold text-foreground uppercase tracking-wider block mb-1">
+            <label className="font-semibold text-foreground block mb-1">
               Reason (optional)
             </label>
             <Input

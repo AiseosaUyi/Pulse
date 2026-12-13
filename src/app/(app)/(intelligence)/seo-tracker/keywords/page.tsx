@@ -92,25 +92,25 @@ export default async function KeywordsPage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border/30 bg-sidebar/40">
-                  <th className="text-left px-5 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-text-muted">
                     Keyword
                   </th>
-                  <th className="text-center px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-center px-3 py-3 text-[11px] font-semibold text-text-muted">
                     Position
                   </th>
-                  <th className="text-center px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-center px-3 py-3 text-[11px] font-semibold text-text-muted">
                     Change
                   </th>
-                  <th className="text-center px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-center px-3 py-3 text-[11px] font-semibold text-text-muted">
                     Difficulty
                   </th>
-                  <th className="text-right px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-right px-3 py-3 text-[11px] font-semibold text-text-muted">
                     Volume
                   </th>
-                  <th className="text-right px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-right px-3 py-3 text-[11px] font-semibold text-text-muted">
                     Last checked
                   </th>
-                  <th className="text-right px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <th className="text-right px-3 py-3 text-[11px] font-semibold text-text-muted">
                     Actions
                   </th>
                 </tr>

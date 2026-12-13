@@ -11,7 +11,7 @@ export function SidebarNavGroup({ group, badges }: SidebarNavGroupProps) {
   return (
     <div className="mt-4 first:mt-0">
       {group.label && (
-        <p className="px-3 text-[10px] font-medium uppercase tracking-[0.14em] text-gray-400 mb-1.5">
+        <p className="px-3 text-[11px] font-medium text-gray-400 mb-1.5">
           {group.label}
         </p>
       )}

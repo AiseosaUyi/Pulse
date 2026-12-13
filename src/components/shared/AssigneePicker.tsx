@@ -158,8 +158,8 @@ export function AssigneePicker({
 
           {/* Active People */}
           <div className="max-h-48 overflow-y-auto py-1">
-            <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Team Members
+            <div className="px-2 py-1 text-[11px] font-bold text-text-muted">
+              Team members
             </div>
             {activePeople.map((p) => {
               const isSelected = value === p.id || value === p.name;
@@ -190,8 +190,8 @@ export function AssigneePicker({
           {/* Tag groups if in filter mode */}
           {mode === "filter" && tagGroups.length > 0 && (
             <div className="border-t border-border/50 pt-1 mt-1">
-              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                Tag Groups
+              <div className="px-2 py-1 text-[11px] font-bold text-text-muted">
+                Tag groups
               </div>
               {tagGroups.map((tg) => {
                 const tagVal = `tag:${tg}`;

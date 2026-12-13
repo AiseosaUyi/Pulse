@@ -354,8 +354,8 @@ function ThreadEventCard({
       <div className="rounded-xl border border-primary-500/20 bg-primary-500/5 p-3 space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
           <Sparkles size={12} className="text-primary-500 shrink-0" />
-          <span className="text-xs uppercase tracking-wide text-primary-500 font-semibold">
-            AI Analysis
+          <span className="text-xs text-primary-500 font-semibold">
+            AI analysis
           </span>
           <span className="text-xs text-text-muted ml-auto">
             {relativeTime(event.createdAt)}
@@ -363,7 +363,7 @@ function ThreadEventCard({
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <span
-            className={`text-xs uppercase tracking-wide px-1.5 py-0.5 rounded ${STAGE_COLORS[a.conversationStage]}`}
+            className={`text-xs px-1.5 py-0.5 rounded ${STAGE_COLORS[a.conversationStage]}`}
           >
             {STAGE_LABELS[a.conversationStage]}
           </span>
@@ -438,8 +438,8 @@ function AnalysisTab({
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
-          AI Summary
+        <p className="text-xs text-text-muted mb-1">
+          AI summary
         </p>
         <p className="text-sm text-foreground leading-relaxed">
           {analysis.intentSummary}
@@ -448,7 +448,7 @@ function AnalysisTab({
 
       {analysis.recommendedFollowUpAt && (
         <div className="rounded-lg border border-border/60 p-3">
-          <p className="text-xs uppercase tracking-wide text-text-muted mb-1">
+          <p className="text-xs text-text-muted mb-1">
             Recommended follow-up
           </p>
           <div className="flex items-center gap-1.5 text-sm text-foreground">
@@ -821,7 +821,7 @@ function ReachoutCard({
   return (
     <div className="rounded-xl border border-border/60 bg-sidebar/50 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{label}</p>
+        <p className="text-xs font-medium text-text-muted">{label}</p>
         {template && (
           <span className="text-[10px] px-1.5 py-0.5 rounded bg-sidebar text-text-muted border border-border/40">
             {TEMPLATE_TYPE_LABELS[template.templateType]}
@@ -843,7 +843,7 @@ function ReachoutCard({
 
       {!template && (
         <p className="text-[11px] text-status-yellow">
-          No template found — <a href="/leads?tab=templates" className="underline">create one in Templates</a> to use your brand voice here.
+          No template found. <a href="/leads?tab=templates" className="underline">Create one in Templates</a> to use your brand voice here.
         </p>
       )}
 
@@ -1056,16 +1056,16 @@ export function ProspectThreadPanel({
               </h2>
               {isUnresolvedProspectHandle(prospect) && (
                 <span
-                  className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sidebar text-text-muted shrink-0"
-                  title="We couldn't resolve a real social handle for this lead — this identifier was auto-generated, not verified."
+                  className="text-[11px] px-1.5 py-0.5 rounded bg-sidebar text-text-muted shrink-0"
+                  title="We couldn't resolve a real social handle for this lead. This identifier was auto-generated, not verified."
                 >
                   Unverified
                 </span>
               )}
-              <span className="text-xs uppercase tracking-wide text-text-muted shrink-0">
+              <span className="text-xs text-text-muted shrink-0">
                 {PLATFORM_LABELS[prospect.platform]}
               </span>
-              <span className="text-xs uppercase tracking-wide px-1.5 py-0.5 rounded bg-sidebar text-text-muted shrink-0">
+              <span className="text-xs px-1.5 py-0.5 rounded bg-sidebar text-text-muted shrink-0">
                 {STATUS_LABELS[prospect.status]}
               </span>
             </div>

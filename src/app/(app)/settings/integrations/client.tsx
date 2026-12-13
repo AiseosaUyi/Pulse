@@ -343,19 +343,19 @@ export function IntegrationsClient({
                 <h2 className="text-foreground font-semibold flex items-center gap-2">
                   {PROVIDER_LABELS[provider]}
                   {record?.status === "connected" && (
-                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-status-green">
-                      <CheckCircle2 size={12} /> connected
+                    <span className="inline-flex items-center gap-1 text-[11px] text-status-green">
+                      <CheckCircle2 size={12} /> Connected
                     </span>
                   )}
                   {record?.status === "error" && (
-                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-status-red">
-                      <ShieldAlert size={12} /> error
+                    <span className="inline-flex items-center gap-1 text-[11px] text-status-red">
+                      <ShieldAlert size={12} /> Error
                     </span>
                   )}
                   {!record &&
                     !(provider === "contentful" && contentfulUsingSharedFallback) && (
-                      <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-text-muted">
-                        <CircleDashed size={12} /> not connected
+                      <span className="inline-flex items-center gap-1 text-[11px] text-text-muted">
+                        <CircleDashed size={12} /> Not connected
                       </span>
                     )}
                 </h2>

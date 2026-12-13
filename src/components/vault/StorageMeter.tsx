@@ -26,8 +26,8 @@ export function StorageMeter({ usage }: { usage: StorageUsage }) {
           <HardDrive size={14} className="text-text-muted" />
         </div>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-            Supabase Storage
+          <p className="text-[11px] font-semibold text-text-muted">
+            Storage
           </p>
           <p className="text-sm font-semibold text-foreground">
             {formatBytes(usage.totalBytes)}{" "}

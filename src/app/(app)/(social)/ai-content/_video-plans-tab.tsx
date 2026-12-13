@@ -327,7 +327,7 @@ function PlanCard({
       )}
 
       <div className="mt-4">
-        <p className="text-[11px] uppercase tracking-wide text-text-muted">Hook</p>
+        <p className="text-[11px] text-text-muted">Hook</p>
         {editing ? (
           <textarea
             value={hookDraft}

@@ -162,7 +162,7 @@ export function InlinePlatformPicker({
               maxHeight: POPOVER_MAX_HEIGHT,
             }}
           >
-            <p className="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wide text-text-muted">
+            <p className="px-3 pt-2 pb-1 text-[11px] text-text-muted">
               Post on
             </p>
             {ALL_PLATFORMS.map((p) => {

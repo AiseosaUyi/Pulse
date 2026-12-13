@@ -15,6 +15,7 @@ import type {
   GaugeStatus,
   SeoExtras,
 } from "@/lib/ai/seo/score-seo-extras";
+import { humanize } from "@/lib/utils";
 
 const STATUS_BADGE: Record<GaugeStatus, string> = {
   good: "bg-status-teal/10 text-status-teal border-status-teal/30",
@@ -105,9 +106,9 @@ function SeoRow({ label, signal }: { label: string; signal: GaugeSignal }) {
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs font-medium text-foreground">{label}</span>
           <span
-            className={`rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide ${STATUS_BADGE[signal.status]}`}
+            className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_BADGE[signal.status]}`}
           >
-            {signal.status}
+            {humanize(signal.status)}
           </span>
         </div>
         <p className="text-xs text-text-muted">{signal.label}</p>

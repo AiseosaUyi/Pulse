@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { dismissTrend, restoreTrend } from "@/lib/actions/trends";
 import { useDialogs } from "@/components/ui/Dialog";
 import type { TrendScout, TrendApplicability } from "@/lib/types/trends";
+import { humanize } from "@/lib/utils";
 
 function applicabilityBadge(
   app: TrendApplicability | null
@@ -88,7 +89,7 @@ export function TrendCard({
       <div className="p-5 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <span className="text-xs uppercase tracking-wide text-text-muted">
+            <span className="text-xs text-text-muted">
               {trend.source === "google_trends"
                 ? `Trending search${trend.metrics.region ? ` in ${trend.metrics.region}` : ""}`
                 : trend.platform}
@@ -103,7 +104,7 @@ export function TrendCard({
             ) : (
               <>
                 <span className="text-text-muted">·</span>
-                <span className="text-xs uppercase tracking-wide text-text-muted">{trend.source.replace("_", " ")}</span>
+                <span className="text-xs text-text-muted">{humanize(trend.source)}</span>
               </>
             )}
             {trend.hashtag && (
@@ -209,7 +210,7 @@ export function TrendCard({
       {expanded && trend.aiAnalysis && (
         <div className="px-5 pb-5 pt-0 border-t border-border/30 space-y-3 bg-sidebar">
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-1 pt-4">
+            <h4 className="text-xs font-semibold text-text-muted mb-1 pt-4">
               Why it&apos;s working
             </h4>
             <p className="text-sm text-foreground/90">
@@ -217,7 +218,7 @@ export function TrendCard({
             </p>
           </div>
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+            <h4 className="text-xs font-semibold text-text-muted mb-1">
               Format
             </h4>
             <p className="text-sm text-foreground/90">
@@ -225,7 +226,7 @@ export function TrendCard({
             </p>
           </div>
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-1">
+            <h4 className="text-xs font-semibold text-text-muted mb-1">
               Adapt for us
             </h4>
             <p className="text-sm text-foreground/90">

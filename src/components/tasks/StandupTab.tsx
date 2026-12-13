@@ -146,8 +146,8 @@ export function StandupTab({ initialReport, people, tenantSlug }: StandupTabProp
             {/* Daily Habits & Recurring Rates */}
             {p.recurringStats.length > 0 && (
               <div className="space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
-                  Daily Habits & Completion Rate
+                <span className="text-[11px] font-bold text-text-muted block">
+                  Daily habits and completion rate
                 </span>
                 <div className="space-y-1.5">
                   {p.recurringStats.map((r, i) => (
@@ -179,8 +179,8 @@ export function StandupTab({ initialReport, people, tenantSlug }: StandupTabProp
             {/* Metrics Achieved */}
             {p.metricTotals.length > 0 && (
               <div className="space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
-                  Metrics & Volumes
+                <span className="text-[11px] font-bold text-text-muted block">
+                  Metrics and volumes
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {p.metricTotals.map((m, i) => (
@@ -205,8 +205,8 @@ export function StandupTab({ initialReport, people, tenantSlug }: StandupTabProp
             {/* Breaches List */}
             {p.breaches.length > 0 && (
               <div className="space-y-2 pt-1 border-t border-border">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-error-500 block">
-                  Breaches (Missed Days)
+                <span className="text-[11px] font-bold text-error-500 block">
+                  Breaches (missed days)
                 </span>
                 <div className="space-y-1">
                   {p.breaches.map((b, i) => (
@@ -226,8 +226,8 @@ export function StandupTab({ initialReport, people, tenantSlug }: StandupTabProp
             {/* Open One-off Tasks */}
             {p.openOneOffTasks.length > 0 && (
               <div className="space-y-2 pt-1 border-t border-border">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
-                  Open One-Off Tasks
+                <span className="text-[11px] font-bold text-text-muted block">
+                  Open one-off tasks
                 </span>
                 <div className="space-y-1.5">
                   {p.openOneOffTasks.map((o, i) => (

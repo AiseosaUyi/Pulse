@@ -28,7 +28,7 @@ export function AddKeywordModal({ isOpen, onClose }: AddKeywordModalProps) {
     });
   };
 
-  const fieldLabel = "block text-xs font-semibold uppercase tracking-wide text-text-muted mb-1.5";
+  const fieldLabel = "block text-xs font-semibold text-text-muted mb-1.5";
   const fieldInput = "w-full bg-card border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-muted/50 focus:outline-none focus:ring-2 focus:ring-blue-500/30";
 
   return (

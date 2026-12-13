@@ -81,7 +81,7 @@ export function StoragePruneClient({
     <div className="bg-card rounded-xl border border-border/50 overflow-hidden">
       <div className="px-5 py-3 border-b border-border/30 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xs uppercase tracking-wide text-text-muted font-semibold">
+          <h2 className="text-xs text-text-muted font-semibold">
             Largest files · <span className="font-mono">{tenantSlug}</span>
           </h2>
           <p className="text-text-muted text-[11px] mt-0.5">
@@ -103,19 +103,19 @@ export function StoragePruneClient({
       <table className="w-full">
         <thead>
           <tr className="border-b border-border/30">
-            <th className="text-left px-5 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+            <th className="text-left px-5 py-2 text-[11px] font-semibold text-text-muted">
               Path
             </th>
-            <th className="text-left px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+            <th className="text-left px-3 py-2 text-[11px] font-semibold text-text-muted">
               Type
             </th>
-            <th className="text-right px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+            <th className="text-right px-3 py-2 text-[11px] font-semibold text-text-muted">
               Size
             </th>
-            <th className="text-right px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+            <th className="text-right px-3 py-2 text-[11px] font-semibold text-text-muted">
               Modified
             </th>
-            <th className="text-right px-5 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+            <th className="text-right px-5 py-2 text-[11px] font-semibold text-text-muted">
               {/* delete */}
             </th>
           </tr>

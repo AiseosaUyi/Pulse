@@ -73,8 +73,8 @@ export default async function CompetitionPage() {
               <div className="p-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
                   <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-3">
-                      Social Presence
+                    <h4 className="text-xs font-semibold text-text-muted mb-3">
+                      Social presence
                     </h4>
                     {comp.platforms.length === 0 ? (
                       <p className="text-text-muted text-sm">No platforms tracked</p>
@@ -101,7 +101,7 @@ export default async function CompetitionPage() {
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-status-green mb-3">
+                    <h4 className="text-xs font-semibold text-status-green mb-3">
                       Strengths
                     </h4>
                     {comp.strengths.length === 0 ? (
@@ -119,7 +119,7 @@ export default async function CompetitionPage() {
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-status-red mb-3">
+                    <h4 className="text-xs font-semibold text-status-red mb-3">
                       Weaknesses
                     </h4>
                     {comp.weaknesses.length === 0 ? (

@@ -147,7 +147,7 @@ export function StreaksTab({
                     {/* Stats Beside Grid */}
                     <div className="flex items-center gap-4 text-xs font-semibold shrink-0">
                       <div className="text-center w-16">
-                        <span className="text-[10px] text-text-muted uppercase tracking-wider block">
+                        <span className="text-[11px] text-text-muted block">
                           Streak
                         </span>
                         <span className="text-foreground font-bold flex items-center justify-center gap-1">
@@ -164,14 +164,14 @@ export function StreaksTab({
                       </div>
 
                       <div className="text-center w-16">
-                        <span className="text-[10px] text-text-muted uppercase tracking-wider block">
+                        <span className="text-[11px] text-text-muted block">
                           Best
                         </span>
                         <span className="text-text-secondary">{row.longestStreak}</span>
                       </div>
 
                       <div className="text-center w-16">
-                        <span className="text-[10px] text-text-muted uppercase tracking-wider block">
+                        <span className="text-[11px] text-text-muted block">
                           30d %
                         </span>
                         <span
@@ -188,7 +188,7 @@ export function StreaksTab({
                       </div>
 
                       <div className="text-center w-20">
-                        <span className="text-[10px] text-text-muted uppercase tracking-wider block">
+                        <span className="text-[11px] text-text-muted block">
                           Breaches
                         </span>
                         <span
@@ -213,9 +213,9 @@ export function StreaksTab({
       {/* Breaches Section (The Record of Missed Days) */}
       <div className="space-y-4 pt-4 border-t border-border">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold text-error-500 uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs font-bold text-error-500">
             <ShieldAlert size={16} />
-            <span>Breaches Record (Missed Tasks)</span>
+            <span>Breaches record (missed tasks)</span>
           </div>
           <span className="text-xs text-text-muted font-medium">
             {breaches.length} total missed occurrences
@@ -235,7 +235,7 @@ export function StreaksTab({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-background text-text-muted uppercase tracking-wider font-semibold text-[10px]">
+                  <tr className="border-b border-border bg-background text-text-muted font-semibold text-[11px]">
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Owner</th>
                     <th className="px-4 py-3">Task</th>

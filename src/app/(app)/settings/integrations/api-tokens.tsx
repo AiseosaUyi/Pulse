@@ -194,7 +194,7 @@ export function ApiTokensSection({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 pt-1">
               {API_V1_SCOPE_GROUPS.map((group) => (
                 <div key={group.label} className="space-y-1">
-                  <p className="text-[10px] font-medium text-text-muted uppercase tracking-wide">
+                  <p className="text-[11px] font-medium text-text-muted">
                     {group.label}
                   </p>
                   {group.scopes.map((scope) => (

@@ -71,7 +71,7 @@ function PixelConfigForm({ account }: { account: AdAccountRecord }) {
 
   return (
     <div className="mt-3 pt-3 border-t border-border/40 space-y-2">
-      <p className="text-[11px] text-text-muted uppercase tracking-wide">Server-side conversion tracking (CAPI)</p>
+      <p className="text-[11px] text-text-muted">Server-side conversion tracking (CAPI)</p>
       {account.platform === "meta" ? (
         <div className="flex flex-wrap items-center gap-2">
           <input

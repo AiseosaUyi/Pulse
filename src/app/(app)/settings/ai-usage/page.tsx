@@ -114,7 +114,7 @@ export default async function AiUsagePage() {
           {summary.byModel.length > 0 && (
             <section className="bg-card border border-border rounded-2xl p-6">
               <h2
-                className="text-xs uppercase tracking-[0.14em] text-gray-500 mb-4"
+                className="text-xs text-gray-500 mb-4"
                 style={{ fontFamily: "'Satoshi-700', var(--font-sans)" }}
               >
                 By model
@@ -140,7 +140,7 @@ export default async function AiUsagePage() {
           {/* Recent calls */}
           <section className="bg-card border border-border rounded-2xl p-6">
             <h2
-              className="text-xs uppercase tracking-[0.14em] text-gray-500 mb-4"
+              className="text-xs text-gray-500 mb-4"
               style={{ fontFamily: "'Satoshi-700', var(--font-sans)" }}
             >
               Recent calls

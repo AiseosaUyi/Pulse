@@ -26,6 +26,7 @@ import {
   toggleCheckAction,
   getSignedProofUploadUrlAction,
 } from "@/lib/actions/tasks";
+import { humanize } from "@/lib/utils";
 
 interface TodayTabProps {
   onCreateTask?: () => void;
@@ -123,7 +124,7 @@ export function TodayTab({
       {/* 1. Overdue Section */}
       {filteredOverdue.length > 0 && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-error-500 uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs font-bold text-error-500">
             <AlertTriangle size={15} />
             <span>Overdue ({filteredOverdue.length})</span>
           </div>
@@ -147,9 +148,9 @@ export function TodayTab({
       {/* 2. Due Today Section */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs font-bold text-foreground">
             <Clock size={15} className="text-primary-500" />
-            <span>Due Today ({pendingToday.length})</span>
+            <span>Due today ({pendingToday.length})</span>
           </div>
         </div>
 
@@ -196,8 +197,8 @@ export function TodayTab({
           >
             <div className="flex items-center gap-2.5">
               <CheckCircle2 size={16} className="text-success-500" />
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Done Today ({doneToday.length})
+              <span className="text-xs font-bold text-foreground">
+                Done today ({doneToday.length})
               </span>
             </div>
             <div className="flex items-center gap-2 text-text-muted text-xs">
@@ -364,11 +365,11 @@ function TaskCard({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
                 priorityColors[task?.priority ?? "normal"]
               }`}
             >
-              {task?.priority ?? "normal"}
+              {humanize(task?.priority ?? "normal")}
             </span>
 
             {task?.kind === "recurring" && streak > 0 && (
@@ -427,7 +428,7 @@ function TaskCard({
         {checks.length > 0 && (
           <div className="space-y-2 pt-2 border-t border-border">
             <div className="flex items-center justify-between text-xs text-text-muted">
-              <span className="font-semibold text-foreground uppercase tracking-wider text-[10px]">
+              <span className="font-semibold text-foreground text-[11px]">
                 Checklist
               </span>
               <span>
@@ -472,11 +473,11 @@ function TaskCard({
         {proofReq !== "none" && (
           <div className="pt-2 border-t border-border space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground uppercase tracking-wider text-[10px] flex items-center gap-1">
+              <span className="font-semibold text-foreground text-[11px] flex items-center gap-1">
                 {proofReq === "link" && <LinkIcon size={12} />}
                 {proofReq === "note" && <FileText size={12} />}
                 {proofReq === "image" && <Upload size={12} />}
-                Proof Required ({proofReq})
+                Proof required ({proofReq})
               </span>
               {task?.proofHint && (
                 <span className="text-[10px] text-text-muted italic">{task.proofHint}</span>

@@ -200,7 +200,7 @@ export function BriefCard({
 
         <div className="p-5 space-y-4">
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">
+            <h4 className="text-xs font-semibold text-text-muted mb-2">
               Outline
             </h4>
             <ul className="space-y-1.5">
@@ -219,7 +219,7 @@ export function BriefCard({
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">
+            <h4 className="text-xs font-semibold text-text-muted mb-2">
               Draft
             </h4>
             <div className="bg-sidebar rounded-lg p-4 text-sm leading-relaxed text-foreground/90 border-l-2 border-primary-500/40 whitespace-pre-wrap">
@@ -229,7 +229,7 @@ export function BriefCard({
 
           {brief.seoKeywords && brief.seoKeywords.length > 0 && (
             <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">
+              <h4 className="text-xs font-semibold text-text-muted mb-2">
                 Target keywords
               </h4>
               <div className="flex flex-wrap gap-1.5">

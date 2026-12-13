@@ -113,11 +113,11 @@ export default async function SEODashboardPage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border/30">
-                  <th className="text-left px-5 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">Keyword</th>
-                  <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">Pos.</th>
-                  <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">Change</th>
-                  <th className="text-center px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">Diff.</th>
-                  <th className="text-right px-5 py-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">Volume</th>
+                  <th className="text-left px-5 py-2 text-[11px] font-semibold text-text-muted">Keyword</th>
+                  <th className="text-center px-3 py-2 text-[11px] font-semibold text-text-muted">Pos.</th>
+                  <th className="text-center px-3 py-2 text-[11px] font-semibold text-text-muted">Change</th>
+                  <th className="text-center px-3 py-2 text-[11px] font-semibold text-text-muted">Diff.</th>
+                  <th className="text-right px-5 py-2 text-[11px] font-semibold text-text-muted">Volume</th>
                 </tr>
               </thead>
               <tbody>

@@ -53,7 +53,7 @@ export function ScoreBreakdown({
       {/* Header with big number */}
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-text-muted font-semibold">
+          <p className="text-[11px] text-text-muted font-semibold">
             Content score
           </p>
           <p className="text-3xl font-bold text-foreground mt-0.5">
@@ -103,7 +103,7 @@ export function ScoreBreakdown({
 
       {/* Issues list */}
       <div>
-        <p className="text-[11px] uppercase tracking-wide text-text-muted font-semibold mb-2">
+        <p className="text-[11px] text-text-muted font-semibold mb-2">
           Improvement suggestions
         </p>
         {issues.length === 0 ? (
@@ -118,7 +118,7 @@ export function ScoreBreakdown({
                 className={`rounded-lg border p-3 ${SEV_TONE[issue.severity]}`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide">
+                  <p className="text-xs font-semibold">
                     {SUBSCORE_LABEL[issue.subScore] ?? issue.subScore} · {issue.severity}
                   </p>
                 </div>

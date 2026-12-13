@@ -193,7 +193,7 @@ export function SerpAnalysisClient({
           {/* Sidebar list */}
           <aside className="bg-card rounded-2xl border border-border overflow-hidden">
             <div className="p-3 border-b border-border/30">
-              <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold">
+              <h4 className="text-xs text-text-muted font-semibold">
                 Saved analyses
               </h4>
             </div>
@@ -281,14 +281,14 @@ export function SerpAnalysisClient({
               {open.aiAnalysis && (
                 <>
                   <section className="bg-card rounded-2xl border border-border p-5">
-                    <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                    <h4 className="text-xs text-text-muted font-semibold mb-2">
                       Gap for us
                     </h4>
                     <p className="text-foreground">{open.aiAnalysis.gap_for_us}</p>
                   </section>
 
                   <section className="bg-card rounded-2xl border border-border p-5">
-                    <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                    <h4 className="text-xs text-text-muted font-semibold mb-2">
                       Our angle
                     </h4>
                     <p className="text-foreground text-sm leading-relaxed">
@@ -297,7 +297,7 @@ export function SerpAnalysisClient({
                   </section>
 
                   <section className="bg-card rounded-2xl border border-border p-5">
-                    <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                    <h4 className="text-xs text-text-muted font-semibold mb-2">
                       How to compete
                     </h4>
                     <p className="text-foreground text-sm leading-relaxed">
@@ -307,7 +307,7 @@ export function SerpAnalysisClient({
 
                   <div className="grid md:grid-cols-2 gap-4">
                     <section className="bg-card rounded-2xl border border-border p-5">
-                      <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                      <h4 className="text-xs text-text-muted font-semibold mb-2">
                         Common themes
                       </h4>
                       <ul className="space-y-1.5 text-sm">
@@ -323,7 +323,7 @@ export function SerpAnalysisClient({
                       </ul>
                     </section>
                     <section className="bg-card rounded-2xl border border-border p-5">
-                      <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                      <h4 className="text-xs text-text-muted font-semibold mb-2">
                         Format hint
                       </h4>
                       <p className="text-foreground text-sm">
@@ -331,7 +331,7 @@ export function SerpAnalysisClient({
                       </p>
                       {open.aiAnalysis.serp_features.length > 0 && (
                         <>
-                          <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mt-4 mb-2">
+                          <h4 className="text-xs text-text-muted font-semibold mt-4 mb-2">
                             SERP features
                           </h4>
                           <div className="flex flex-wrap gap-1.5">
@@ -352,7 +352,7 @@ export function SerpAnalysisClient({
               )}
 
               <section className="bg-card rounded-2xl border border-border overflow-hidden">
-                <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold px-5 py-3 border-b border-border/30">
+                <h4 className="text-xs text-text-muted font-semibold px-5 py-3 border-b border-border/30">
                   Top {open.topResults.length} results
                 </h4>
                 <ol className="divide-y divide-border/30">

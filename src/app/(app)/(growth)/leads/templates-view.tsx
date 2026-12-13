@@ -420,7 +420,7 @@ function CustomiseWizardModal({
 
         {/* Original template for reference */}
         <div className="rounded-lg border border-border bg-sidebar/40 p-3">
-          <p className="text-[10px] uppercase tracking-wide text-text-muted mb-1.5 font-medium">Starting point</p>
+          <p className="text-[11px] text-text-muted mb-1.5 font-medium">Starting point</p>
           <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{template.body}</p>
         </div>
 
@@ -561,10 +561,10 @@ function TemplateCard({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h4 className="text-sm font-semibold text-foreground">{template.name}</h4>
-            <span className="text-[10px] uppercase tracking-wide text-text-muted bg-sidebar px-1.5 py-0.5 rounded">
+            <span className="text-[11px] text-text-muted bg-sidebar px-1.5 py-0.5 rounded">
               {TEMPLATE_TYPE_LABELS[template.templateType]}
             </span>
-            <span className="text-[10px] uppercase tracking-wide text-text-muted">
+            <span className="text-[11px] text-text-muted">
               {TEMPLATE_PLATFORM_LABELS[template.platform]}
             </span>
             {template.score != null && (
@@ -756,7 +756,7 @@ function CritiquePanel({ critique }: { critique: TemplateCritique }) {
       <div className={`rounded-lg border px-3 py-2 flex items-start gap-2 ${style.cls}`}>
         <style.Icon size={14} className="shrink-0 mt-0.5" />
         <div>
-          <p className="text-[10px] uppercase tracking-wide opacity-80">Verdict</p>
+          <p className="text-[11px] opacity-80">Verdict</p>
           <p className="text-sm font-bold">{style.label}</p>
           <p className="text-xs mt-0.5 leading-relaxed">{critique.verdict_reason}</p>
         </div>
@@ -772,7 +772,7 @@ function CritiquePanel({ critique }: { critique: TemplateCritique }) {
 
       <div className="grid md:grid-cols-2 gap-3">
         <div className="rounded-lg border border-status-green/20 bg-status-green/5 p-3">
-          <h5 className="text-[10px] uppercase tracking-wide text-status-green font-semibold mb-1.5 flex items-center gap-1.5">
+          <h5 className="text-[11px] text-status-green font-semibold mb-1.5 flex items-center gap-1.5">
             <CheckCircle2 size={11} />
             Strengths
           </h5>
@@ -783,7 +783,7 @@ function CritiquePanel({ critique }: { critique: TemplateCritique }) {
           </ul>
         </div>
         <div className="rounded-lg border border-status-red/20 bg-status-red/5 p-3">
-          <h5 className="text-[10px] uppercase tracking-wide text-status-red font-semibold mb-1.5 flex items-center gap-1.5">
+          <h5 className="text-[11px] text-status-red font-semibold mb-1.5 flex items-center gap-1.5">
             <AlertTriangle size={11} />
             Weaknesses
           </h5>
@@ -797,7 +797,7 @@ function CritiquePanel({ critique }: { critique: TemplateCritique }) {
 
       {critique.rewrite && (
         <div className="rounded-lg border border-primary-500/30 bg-primary-500/5 p-3">
-          <h5 className="text-[10px] uppercase tracking-wide text-primary-500 font-semibold mb-1.5">
+          <h5 className="text-[11px] text-primary-500 font-semibold mb-1.5">
             Ready-to-ship rewrite
           </h5>
           <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{critique.rewrite}</p>
@@ -812,7 +812,7 @@ function ScoreTile({ label, value }: { label: string; value: number }) {
     value >= 8 ? "text-status-green" : value >= 6 ? "text-status-yellow" : "text-status-red";
   return (
     <div className="rounded-md border border-border p-2 bg-sidebar/30 text-center">
-      <p className="text-[9px] uppercase tracking-wide text-text-muted">{label}</p>
+      <p className="text-[11px] text-text-muted">{label}</p>
       <p className={`text-sm font-bold mt-0.5 ${tone}`}>
         {value}<span className="text-[9px] text-text-muted font-normal">/10</span>
       </p>

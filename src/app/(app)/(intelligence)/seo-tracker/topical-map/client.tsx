@@ -149,7 +149,7 @@ export function TopicalMapClient({
                 </p>
 
                 <div className="mb-4">
-                  <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                  <h4 className="text-xs text-text-muted font-semibold mb-2">
                     Keywords ({c.keywords.length})
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
@@ -165,7 +165,7 @@ export function TopicalMapClient({
                 </div>
 
                 <div>
-                  <h4 className="text-xs uppercase tracking-wide text-text-muted font-semibold mb-2">
+                  <h4 className="text-xs text-text-muted font-semibold mb-2">
                     Suggested articles
                   </h4>
                   <ul className="space-y-1.5">

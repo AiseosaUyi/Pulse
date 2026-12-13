@@ -60,7 +60,7 @@ export function VaultClient({ tenantSlug, saved, trends }: Props) {
       <div className="col-span-1 lg:col-span-3">
         <div className="bg-card rounded-xl border border-border/50">
           <div className="p-5 border-b border-border/50 flex items-center justify-between flex-wrap gap-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Extracts
             </h2>
             <div className="flex gap-1.5">
@@ -111,7 +111,7 @@ export function VaultClient({ tenantSlug, saved, trends }: Props) {
       <div className="col-span-1 lg:col-span-2">
         <div className="bg-card rounded-xl border border-border/50">
           <div className="p-5 border-b border-border/50">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Trends in your niche
             </h2>
             <p className="text-text-muted text-xs mt-1">

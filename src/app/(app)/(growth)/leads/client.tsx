@@ -82,6 +82,7 @@ import {
   EventPlatformRuns,
   type EventScraperPlatformOption,
 } from "./event-platform-runs";
+import { humanize } from "@/lib/utils";
 
 type Tab = "today" | "pipeline" | "inbox" | "discovery" | "templates";
 
@@ -249,7 +250,7 @@ function QualityBadge({
         setEditing(true);
       }}
       disabled={saving}
-      className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded transition-opacity ${QUALITY_TONE[p.quality]} ${saving ? "opacity-50" : "hover:opacity-80"}`}
+      className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded transition-opacity ${QUALITY_TONE[p.quality]} ${saving ? "opacity-50" : "hover:opacity-80"}`}
       title="Click to set lead quality"
     >
       {saving ? <Loader2 size={9} className="animate-spin" /> : null}
@@ -840,7 +841,7 @@ export function OutboundClient({
                               </span>
                             )}
                             <span
-                              className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                              className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded ${
                                 STATUS_TONE[p.status]
                               }`}
                             >
@@ -879,7 +880,7 @@ export function OutboundClient({
                           )}
                           {/* Mobile-only: platform + context + temporal */}
                           <div className="sm:hidden mt-1 flex flex-col gap-0.5">
-                            <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted/70 w-fit">
+                            <span className="inline-block text-[11px] px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted/70 w-fit">
                               {PLATFORM_LABELS[p.platform]}
                             </span>
                             {(p.category || p.location) && (
@@ -904,7 +905,7 @@ export function OutboundClient({
 
                         {/* Col 2: Platform (desktop only) */}
                         <div className="hidden sm:flex items-start pt-0.5">
-                          <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted/70">
+                          <span className="inline-block text-[11px] px-2 py-0.5 rounded-full border border-border/50 bg-sidebar text-text-muted/70">
                             {PLATFORM_LABELS[p.platform]}
                           </span>
                         </div>
@@ -1531,14 +1532,14 @@ function InboxView({
                 </span>
                 {prospect && isUnresolvedProspectHandle(prospect) && (
                   <span
-                    className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
+                    className="text-[11px] px-1.5 py-0.5 rounded bg-sidebar text-text-muted"
                     title="We couldn't resolve a real social handle for this lead — this identifier was auto-generated, not verified."
                   >
                     Unverified
                   </span>
                 )}
-                <span className="text-xs uppercase tracking-wide text-text-muted">
-                  {message.platform}
+                <span className="text-xs text-text-muted">
+                  {humanize(message.platform)}
                 </span>
                 <span className="text-xs text-text-muted ml-auto">
                   {formatDateTime(message.receivedAt)}
