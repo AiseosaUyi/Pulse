@@ -103,6 +103,8 @@ export interface WeeklyReviewInput {
       blended_roas: number | null;
       currency: string;
       unresolved_alerts: number;
+      /** Spend, wins, cost per win and Pulse order revenue in the tenant's own win wording. */
+      money_line?: string | null;
     };
     analytics: {
       pageviews: number;
@@ -248,8 +250,9 @@ function buildUser(input: WeeklyReviewInput): string {
           `Real ad spend (7d): ${payload.ads.currency} ${payload.ads.spend.toLocaleString()}`,
           `Attributed revenue (real orders matched to campaigns): ${payload.ads.currency} ${payload.ads.attributed_revenue.toLocaleString()}`,
           `Blended ROAS: ${payload.ads.blended_roas != null ? `${payload.ads.blended_roas}x` : "not enough matched data yet"}`,
+          ...(payload.ads.money_line ? [`Money line (quote it as is): ${payload.ads.money_line}`] : []),
           payload.ads.unresolved_alerts > 0
-            ? `${payload.ads.unresolved_alerts} unresolved ad alert${payload.ads.unresolved_alerts === 1 ? "" : "s"} (creative fatigue, disapprovals, or CPA anomalies) — worth a callout.`
+            ? `${payload.ads.unresolved_alerts} unresolved ad alert${payload.ads.unresolved_alerts === 1 ? "" : "s"} (creative fatigue, disapprovals, or CPA anomalies), worth a callout.`
             : "No unresolved ad alerts.",
         ].join("\n")
       : "No Meta/TikTok ad account connected — only the manual creative critique tool has usage this week.",

@@ -4,6 +4,7 @@
 
 import { listEnabledAdBudgetRules } from "@/lib/services/ad-budget-rules";
 import { evaluateAdBudgetRule } from "@/lib/services/ad-budget-rule-engine";
+import { runAdGuardrails } from "@/lib/services/ad-guardrails";
 
 export const maxDuration = 300;
 
@@ -27,5 +28,9 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  return Response.json({ evaluated, errors, total: rules.length });
+  // Playbook guardrails (break-even and launch watch) for every tenant with
+  // a Meta ad account. Never throws; its own errors are counted inside.
+  const guardrails = await runAdGuardrails();
+
+  return Response.json({ evaluated, errors, total: rules.length, guardrails });
 }

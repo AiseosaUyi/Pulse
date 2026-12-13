@@ -62,6 +62,11 @@ export const playbookSchema = z.object({
     noWinSpendMultiple: z.number().min(1).max(20),
     /** How long a new launch is watched closely. */
     watchHours: z.number().int().min(24).max(336),
+    /**
+     * Opt in to Pulse pausing a campaign that breaks the cost or no-win limit.
+     * Missing or false = alert only. Read it with autoPauseEnabled().
+     */
+    autoPause: z.boolean().optional(),
   }),
 });
 
@@ -172,6 +177,11 @@ export function goalCards(
   builtIn: Record<LaunchGoal, { label: string; line: string }>
 ): Array<{ goal: LaunchGoal; label: string; line: string }> {
   return playbook.goals.enabled.map((goal) => ({ goal, ...builtIn[goal], ...(playbook.goals.labels[goal] ?? {}) }));
+}
+
+/** True only when the owner turned on automatic pausing in the playbook. */
+export function autoPauseEnabled(playbook: Playbook): boolean {
+  return playbook.guardrails.autoPause === true;
 }
 
 /** "Cost per order", "Cost per ticket"... */
