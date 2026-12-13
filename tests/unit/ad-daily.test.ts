@@ -110,7 +110,9 @@ describe("mapAdDailyRows", () => {
   });
 
   it("copes with an account it does not know", () => {
-    const [r] = mapAdDailyRows([row("c1", "2026-12-05", 1, { adAccountId: "other", currency: null })], names, accounts);
+    const [r] = mapAdDailyRows([row("c1", "2026-12-05", 1, { adAccountId: "other", currency: null })], names, accounts, "NGN");
     expect(r).toMatchObject({ accountId: null, accountName: null, currency: "NGN", campaignName: "Unknown campaign c1" });
+    const [g] = mapAdDailyRows([row("c1", "2026-12-05", 1, { currency: null })], names, new Map([["acc1", { name: "X", externalAccountId: "act_1", currency: "GHS" }]]));
+    expect(g.currency).toBe("GHS");
   });
 });

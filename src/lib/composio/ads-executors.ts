@@ -12,6 +12,7 @@
 //     throws a clear NotImplementedError rather than silently no-op'ing.
 
 import { createComposioClient } from "@/lib/composio/client";
+import { minDailyBudgetMajor } from "@/lib/ads/market";
 import { type ResolvedConnection, userIdFor } from "@/lib/composio/resolve-alias";
 import type {
   AdInsightsLevel,
@@ -496,8 +497,8 @@ export interface MetaGeo {
   countryCode: string | null;
 }
 
-/** Look up a place in Meta's targeting catalogue ("Lagos" -> region key). */
-export async function searchMetaGeo(conn: ResolvedConnection, q: string, countryCode = "NG"): Promise<MetaGeo[]> {
+/** Look up a place in Meta's targeting catalogue (a city or state name -> its key), kept to the playbook's country. */
+export async function searchMetaGeo(conn: ResolvedConnection, q: string, countryCode: string): Promise<MetaGeo[]> {
   const data = (await exec("METAADS_LIST_TARGETING_SEARCH", conn, {
     type: "adgeolocation",
     q,
@@ -609,6 +610,10 @@ export interface MetaAccountReadiness {
   /** Prepaid account whose balance is zero: Meta refuses new campaigns. */
   prepaidEmpty: boolean;
   disableReason: number | null;
+  /** Meta's minimum daily budget for this account, in main units. Null when Meta did not say. */
+  minDailyBudget: number | null;
+  currency: string | null;
+  timezone: string | null;
 }
 
 /** One cheap read that tells us whether a launch can work before we try. */
@@ -616,15 +621,35 @@ export async function getMetaAccountReadiness(conn: ResolvedConnection, accountI
   // Two reads: Meta only shows payment fields to people who can manage the
   // account, so asking for them together with the role made the whole read
   // fail with (#10) Permission Denied for view-only logins.
-  let data: { user_tasks?: string[]; account_status?: number | string; disable_reason?: number | string };
+  // min_daily_budget, currency and timezone_name are basic account fields,
+  // readable without manage rights.
+  let data: {
+    user_tasks?: string[];
+    account_status?: number | string;
+    disable_reason?: number | string;
+    min_daily_budget?: number | string;
+    currency?: string;
+    timezone_name?: string;
+  };
   try {
     data = (await exec("METAADS_GET_OBJECT", conn, {
       object_id: actId(accountId),
-      fields: "user_tasks,account_status,disable_reason",
+      fields: "user_tasks,account_status,disable_reason,min_daily_budget,currency,timezone_name",
     })) as typeof data;
   } catch (err) {
     if (isMetaPermissionDenied(err)) {
-      return { tasks: [], canCreate: false, permissionDenied: true, accountStatus: null, hasPaymentMethod: null, prepaidEmpty: false, disableReason: null };
+      return {
+        tasks: [],
+        canCreate: false,
+        permissionDenied: true,
+        accountStatus: null,
+        hasPaymentMethod: null,
+        prepaidEmpty: false,
+        disableReason: null,
+        minDailyBudget: null,
+        currency: null,
+        timezone: null,
+      };
     }
     throw err;
   }
@@ -651,7 +676,50 @@ export async function getMetaAccountReadiness(conn: ResolvedConnection, accountI
     hasPaymentMethod,
     prepaidEmpty,
     disableReason: data.disable_reason != null ? Number(data.disable_reason) : null,
+    minDailyBudget: minDailyBudgetMajor(data.min_daily_budget, data.currency ?? null),
+    currency: data.currency ?? null,
+    timezone: data.timezone_name ?? null,
   };
+}
+
+/** Just Meta's minimum daily budget for the account, in main units. Null when unknown. */
+export async function getMetaMinDailyBudget(conn: ResolvedConnection, accountId: string): Promise<number | null> {
+  try {
+    const d = (await exec("METAADS_GET_OBJECT", conn, { object_id: actId(accountId), fields: "min_daily_budget,currency" })) as {
+      min_daily_budget?: number | string;
+      currency?: string;
+    };
+    return minDailyBudgetMajor(d.min_daily_budget, d.currency ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Can this login run ads for the Page? "yes" or "no" only when Meta lists the
+ * Page among the login's Pages with its tasks; anything else is "unknown",
+ * which never blocks (a Page reached through a business may not be listed).
+ */
+export function pageAdAccess(list: Array<{ id?: unknown; name?: unknown; tasks?: unknown }>, pageId: string): { access: "yes" | "no" | "unknown"; name: string | null } {
+  const page = list.find((p) => String(p.id ?? "") === pageId);
+  if (!page) return { access: "unknown", name: null };
+  const name = typeof page.name === "string" ? page.name : null;
+  if (!Array.isArray(page.tasks)) return { access: "unknown", name };
+  const tasks = page.tasks.map((t) => String(t).toUpperCase());
+  return { access: tasks.includes("ADVERTISE") || tasks.includes("MANAGE") ? "yes" : "no", name };
+}
+
+/** Reads the login's Pages with their tasks. Unknown on any error. */
+export async function getMetaPageAdAccess(conn: ResolvedConnection, pageId: string): Promise<{ access: "yes" | "no" | "unknown"; name: string | null }> {
+  try {
+    const data = (await exec("METAADS_GET_PAGE_ACCOUNTS", conn, { fields: "id,name,tasks" })) as
+      | { data?: Array<Record<string, unknown>> }
+      | Array<Record<string, unknown>>;
+    const list = Array.isArray(data) ? data : (data?.data ?? []);
+    return pageAdAccess(list, pageId);
+  } catch {
+    return { access: "unknown", name: null };
+  }
 }
 
 interface FundingDetails {

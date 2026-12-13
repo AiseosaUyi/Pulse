@@ -9,7 +9,7 @@ import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { getCurrentTenant } from "@/lib/auth";
 import { getAdsDashboard } from "@/lib/services/ads-dashboard";
-import { RESULT_LABEL } from "@/lib/ads/metrics";
+import { resultLabelFor } from "@/lib/ads/metrics";
 import { AdCritiquePanel } from "./ad-critique";
 import { BudgetRulesPanel } from "./budget-rules-panel";
 import { AdsUiProvider } from "./ads-ui";
@@ -37,7 +37,7 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
   const metaAccounts = d.accounts.filter((a) => a.platform === "meta" && a.status === "active");
 
   return (
-    <AdsUiProvider canEdit={canEdit} currency={d.currency} initialTab={hasAccounts ? "creatives" : "critic"}>
+    <AdsUiProvider canEdit={canEdit} currency={d.currency} playbook={d.playbook} initialTab={!d.playbookConfigured ? "setup" : hasAccounts ? "creatives" : "critic"}>
       <div className="p-4 md:p-8 max-w-[1200px] space-y-5">
         <header className="flex items-start justify-between gap-3 flex-wrap">
           <div>
@@ -89,7 +89,7 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
               targetCost={d.business.targetCost}
               hasPixel={d.hasPixel}
             />
-            <Trend daily={d.daily} monthly={d.monthly} currency={d.currency} resultLabel={RESULT_LABEL[d.mainResultKind].many} periodLabel={d.period.label} />
+            <Trend daily={d.daily} monthly={d.monthly} currency={d.currency} resultLabel={resultLabelFor(d.mainResultKind, d.playbook).many} periodLabel={d.period.label} />
             <CampaignsTable
               campaigns={d.campaigns}
               currency={d.currency}
@@ -106,11 +106,13 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
           rules={d.rules}
           accounts={d.accounts}
           profile={d.profile}
+          playbookConfigured={d.playbookConfigured}
+          market={d.market}
           business={d.business}
           hasOrders={d.hasOrders}
           changes={d.changes}
           critic={<AdCritiquePanel tenantSlug={tenant.slug} />}
-          competitors={<CompetitorsSection tenantSlug={tenant.slug} />}
+          competitors={<CompetitorsSection tenantSlug={tenant.slug} country={d.playbook.country} />}
           guardrailsPanel={hasAccounts ? <BudgetRulesPanel tenantSlug={tenant.slug} accounts={d.accounts} initialRules={d.rules} /> : null}
         />
 
@@ -119,6 +121,7 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
           <NewAdWizard
             accounts={metaAccounts.map((a) => ({ id: a.id, name: a.accountName ?? a.externalAccountId, hasPixel: !!a.metaPixelId, externalId: a.externalAccountId }))}
             profile={d.profile}
+            market={d.market}
             targetCost={d.business.targetCost}
             currency={d.currency}
             pageName={tenant.name}

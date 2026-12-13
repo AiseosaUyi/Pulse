@@ -4,7 +4,7 @@
 //
 // Input rows are campaign-level `ad_insights_daily` rows. Months are taken
 // from the stored `date` column as-is (YYYY-MM-DD, already in the ad
-// account's own timezone, which is Africa/Lagos for Sippy). `results` maps
+// account's own timezone). `results` maps
 // to the table's `conversions` column (the platform's reported
 // conversions/results count).
 
@@ -50,7 +50,12 @@ export interface AdMonthlySpendResponse {
 export const MIN_MONTHS = 1;
 export const MAX_MONTHS = 24;
 export const DEFAULT_MONTHS = 12;
-export const DEFAULT_AD_TIMEZONE = "Africa/Lagos";
+/**
+ * Last-resort zone for date math when neither the ad account nor the
+ * playbook gives one. Callers should pass the resolved zone
+ * (resolveMarket in src/lib/ads/playbook.ts).
+ */
+export const DEFAULT_AD_TIMEZONE = "UTC";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -172,11 +177,11 @@ export function groupAdSpendByMonth(
   return months.map((month) => ({ month, ...summarizeCampaignRows(byMonth.get(month) ?? [], campaigns, accountNames) }));
 }
 
-/** Most common account currency, NGN when there are no accounts. */
-export function pickCurrency(currencies: Array<string | null | undefined>): string {
+/** Most common account currency, `fallback` when there are no accounts (pass resolveMarket's currency). */
+export function pickCurrency(currencies: Array<string | null | undefined>, fallback = "USD"): string {
   const counts = new Map<string, number>();
   for (const c of currencies) if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
-  let best = "NGN";
+  let best = fallback;
   let bestCount = 0;
   for (const [c, n] of counts) if (n > bestCount) [best, bestCount] = [c, n];
   return best;

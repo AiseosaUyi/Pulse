@@ -5,15 +5,20 @@
 // Turning it on is a separate, explicit action.
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { resolveConnectionById } from "@/lib/composio/resolve-alias";
+import { resolveConnectionById, type ResolvedConnection } from "@/lib/composio/resolve-alias";
 import {
   createMetaAd,
   createMetaAdSet,
   createMetaCampaign,
+  getMetaPageName,
   verifyMetaCampaignBudget,
   searchMetaGeo,
 } from "@/lib/composio/ads-executors";
-import { buildLaunchPlan, geoTargeting, type LaunchInput } from "@/lib/ads/launch-plan";
+import { buildLaunchPlan, geoTargeting, launchedStructure, type LaunchInput, type LaunchPlan } from "@/lib/ads/launch-plan";
+import { friendlyLaunchError, isMissingPageRole } from "@/lib/ads/launch-errors";
+import { resolveMarket, WIN_META_EVENT } from "@/lib/ads/playbook";
+import { playbookFromSettings } from "@/lib/services/ads-playbook";
+import { upsertAdSets, upsertAds, upsertCampaigns } from "@/lib/services/ads-sync";
 
 export interface LaunchSteps {
   geo?: Array<{ key: string; type: string; name: string }>;
@@ -24,17 +29,6 @@ export interface LaunchSteps {
 }
 
 export type LaunchResult = { ok: true; steps: LaunchSteps } | { ok: false; error: string; steps: LaunchSteps };
-
-function friendly(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
-  if (/Permissions error|not authorized|\(#200\)|code: 200/i.test(msg))
-    return `Meta refused for permissions: the connected Meta login can read this ad account but not create ads on it. Reconnect Meta with ads management permission, as an admin or advertiser on the account. (${msg.replace(/^Composio tool \S+ failed: /, "")})`;
-  if (/whatsapp/i.test(msg)) return "Meta refused the WhatsApp setup. Link a WhatsApp number to the Facebook Page first.";
-  if (/Meta saved a budget/.test(msg)) return `${msg}. The campaign is paused and nothing was spent. Tell the Pulse team so they can fix the budget format.`;
-  if (/pixel/i.test(msg)) return "Meta refused the pixel. Check the pixel id in Setup.";
-  if (/3858558/.test(msg)) return "Meta says the daily budget is below its minimum for this ad account. Raise it and try again.";
-  return msg.replace(/^Composio tool \S+ failed: /, "Meta said: ").slice(0, 300);
-}
 
 export async function runAdLaunch(launchId: string, tenantSlug: string): Promise<LaunchResult> {
   const admin = createAdminClient();
@@ -52,7 +46,7 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
 
   const { data: account } = await admin
     .from("ad_accounts")
-    .select("id, platform, external_account_id, connected_account_id, meta_pixel_id")
+    .select("id, platform, external_account_id, connected_account_id, meta_pixel_id, currency, timezone")
     .eq("id", launch.ad_account_id)
     .eq("tenant_slug", tenantSlug)
     .single();
@@ -63,17 +57,28 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
 
   await save({ status: "running", error: null });
 
+  // Country, win and timezone come from the tenant's playbook and the ad
+  // account, never from code.
+  const { data: tenant } = await admin.from("tenants").select("settings").eq("slug", tenantSlug).maybeSingle();
+  const { playbook } = playbookFromSettings((tenant?.settings ?? {}) as Record<string, unknown>);
+  const market = resolveMarket(playbook, { currency: account.currency ?? null, timezone: account.timezone ?? null });
+
+  let conn: ResolvedConnection | null = null;
   try {
-    const conn = await resolveConnectionById(account.connected_account_id ?? "");
+    conn = await resolveConnectionById(account.connected_account_id ?? "");
     if (!conn) throw new Error("The Meta connection is no longer active. Reconnect it in Settings.");
-    const plan = buildLaunchPlan(input, { pixelId: account.meta_pixel_id ?? null });
+    const plan = buildLaunchPlan(input, {
+      pixelId: account.meta_pixel_id ?? null,
+      customEventType: WIN_META_EVENT[playbook.win.kind].customEventType,
+      timeZone: market.timezone,
+    });
 
     // 1. Places. Resolved before anything is created, so a bad city never
     //    leaves a half-built campaign behind.
     if (!steps.geo) {
       const found: NonNullable<LaunchSteps["geo"]> = [];
       for (const city of input.cities) {
-        const hits = await searchMetaGeo(conn, city);
+        const hits = await searchMetaGeo(conn, city, market.country);
         const best = hits.find((h) => h.name.toLowerCase().startsWith(city.toLowerCase())) ?? hits[0];
         if (!best) throw new Error(`Meta couldn't find "${city}". Remove it or try another spelling.`);
         found.push({ key: best.key, type: best.type, name: best.name });
@@ -97,7 +102,7 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
         name: plan.adSet.name,
         optimizationGoal: plan.adSet.optimizationGoal,
         promotedObject: plan.adSet.promotedObject,
-        targeting: { ...plan.adSet.targetingBase, ...geoTargeting(steps.geo) },
+        targeting: { ...plan.adSet.targetingBase, ...geoTargeting(steps.geo, market.country) },
         endTime: plan.adSet.endTime,
       });
       await save({});
@@ -118,6 +123,7 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
     }
 
     await save({ status: "created", error: null });
+    await recordLaunchedStructure(tenantSlug, account.id, input, plan, steps, { ...plan.adSet.targetingBase, ...geoTargeting(steps.geo ?? [], market.country) });
     await admin.from("ad_change_log").insert({
       tenant_slug: tenantSlug,
       ad_account_id: account.id,
@@ -132,8 +138,34 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
     });
     return { ok: true, steps };
   } catch (err) {
-    const error = friendly(err);
+    const msg = err instanceof Error ? err.message : String(err);
+    const pageName = conn && isMissingPageRole(msg) ? await getMetaPageName(conn, input.pageId).catch(() => null) : null;
+    const error = friendlyLaunchError(err, { pageName, pageId: input.pageId });
     await save({ status: "failed", error });
     return { ok: false, error, steps };
+  }
+}
+
+/**
+ * Put the new campaign, ad set and ad into Pulse's tables right away so the
+ * campaign list shows it before the nightly sync. Best effort: the launch
+ * already worked on Meta, so a failure here is only logged.
+ */
+async function recordLaunchedStructure(
+  tenantSlug: string,
+  adAccountId: string,
+  input: LaunchInput,
+  plan: LaunchPlan,
+  steps: LaunchSteps,
+  targeting: Record<string, unknown>
+): Promise<void> {
+  if (!steps.campaignId) return;
+  try {
+    const rows = launchedStructure(input, plan, { campaignId: steps.campaignId, adSetId: steps.adSetId, adId: steps.adId }, targeting);
+    const campaignIds = await upsertCampaigns(tenantSlug, adAccountId, [rows.campaign]);
+    const adSetIds = rows.adSet ? await upsertAdSets(tenantSlug, campaignIds, [rows.adSet]) : new Map<string, string>();
+    if (rows.ad) await upsertAds(tenantSlug, adSetIds, new Map(), [rows.ad]);
+  } catch (err) {
+    console.error("[ads] could not record launched campaign locally", err instanceof Error ? err.message : err);
   }
 }

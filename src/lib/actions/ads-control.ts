@@ -17,7 +17,18 @@ import { requireUser, getCurrentTenant } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveConnectionById } from "@/lib/composio/resolve-alias";
 import { decryptToken } from "@/lib/integrations/platform-crypto";
-import { BudgetMismatchError, getMetaAccountReadiness, getMetaPageName, listMetaPages, setMetaObjectStatus, updateMetaCampaignBudget, verifyMetaCampaignBudget, getMetaAdPreview } from "@/lib/composio/ads-executors";
+import {
+  BudgetMismatchError,
+  getMetaAccountReadiness,
+  getMetaAdPreview,
+  getMetaMinDailyBudget,
+  getMetaPageAdAccess,
+  getMetaPageName,
+  listMetaPages,
+  setMetaObjectStatus,
+  updateMetaCampaignBudget,
+  verifyMetaCampaignBudget,
+} from "@/lib/composio/ads-executors";
 import { pauseTikTokCampaign, resumeTikTokCampaign, setTikTokAdGroupStatus } from "@/lib/integrations/tiktok-ads";
 import { canChangeLiveAds, checkBudgetChange } from "@/lib/ads/control-guards";
 import { adsProfileSchema, parseAdsProfile, type AdsProfile } from "@/lib/ads/profile";
@@ -26,7 +37,11 @@ import { runAdLaunch, type LaunchSteps } from "@/lib/ads/launch-runner";
 import { createR2PresignedPut, r2PublicUrl } from "@/lib/storage/r2";
 import { summarizeAds, writeAdCopy, type AdCopyOption, type AdsSummary } from "@/lib/ai/ads-coach";
 import { getAdsDashboard } from "@/lib/services/ads-dashboard";
-import { RESULT_LABEL, count, money, pct } from "@/lib/ads/metrics";
+import { count, money, pct, resultLabelFor } from "@/lib/ads/metrics";
+import { pageRoleFix } from "@/lib/ads/launch-errors";
+import { countryName } from "@/lib/ads/market";
+import { playbookFromPreset, playbookSchema, PRESETS, type Playbook, type PresetId } from "@/lib/ads/playbook";
+import { playbookFromSettings } from "@/lib/services/ads-playbook";
 
 type Result<T = object> = ({ success: true } & T) | { success: false; error: string };
 type Level = "campaign" | "adset" | "ad";
@@ -221,9 +236,15 @@ export async function changeCampaignBudget(input: {
   if (!target) return { success: false, error: "That campaign is not on this account. Refresh and try again." };
 
   const current = target.budget_amount == null ? null : Number(target.budget_amount);
-  const check = checkBudgetChange({ budgetMode: target.budget_mode, current, next: input.newAmount, currency: account.currency ?? "NGN" });
-  if (!check.ok) return { success: false, error: check.error };
   if (account.platform !== "meta") return { success: false, error: "Change TikTok budgets in TikTok Ads Manager for now." };
+  // Meta's own minimum for this account. Unknown never blocks: Meta's refusal is mapped instead.
+  let minDaily: number | null = null;
+  if (target.budget_mode === "daily") {
+    const minConn = await resolveConnectionById(account.connected_account_id ?? "").catch(() => null);
+    if (minConn) minDaily = await getMetaMinDailyBudget(minConn, account.external_account_id);
+  }
+  const check = checkBudgetChange({ budgetMode: target.budget_mode, current, next: input.newAmount, currency: account.currency ?? undefined, minDaily });
+  if (!check.ok) return { success: false, error: check.error };
 
   const newAmount = Math.round(input.newAmount);
   const base = {
@@ -300,6 +321,54 @@ export async function saveAdsProfile(input: Partial<AdsProfile>): Promise<Result
   return { success: true };
 }
 
+// ─── Playbook ────────────────────────────────────────────────────────
+
+/**
+ * Save what this tenant's ads are for (settings.ads.playbook). Pass `preset`
+ * alone to start from a preset in the tenant's country; any other fields are
+ * merged over what is stored, then the whole playbook is validated.
+ */
+export async function savePlaybookAction(input: Partial<Playbook> & { preset?: PresetId; fromPreset?: boolean }): Promise<Result<{ playbook: Playbook }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const admin = createAdminClient();
+  const { data: tenant } = await admin.from("tenants").select("settings").eq("slug", g.tenantSlug).single();
+  const settings = (tenant?.settings ?? {}) as Record<string, unknown>;
+  const ads = (settings.ads as Record<string, unknown>) ?? {};
+  const current = playbookFromSettings(settings).playbook;
+  const { fromPreset, ...patch } = input;
+  let base: Playbook = current;
+  if (fromPreset) {
+    if (!input.preset || !(PRESETS as readonly string[]).includes(input.preset)) return { success: false, error: "Pick one of the options" };
+    base = playbookFromPreset(input.preset, input.country ?? current.country);
+  }
+  const merged = {
+    ...base,
+    ...(fromPreset ? {} : patch),
+    win: { ...base.win, ...(fromPreset ? {} : (patch.win ?? {})) },
+    goals: { ...base.goals, ...(fromPreset ? {} : (patch.goals ?? {})) },
+    examples: { ...base.examples, ...(fromPreset ? {} : (patch.examples ?? {})) },
+    guardrails: { ...base.guardrails, ...(fromPreset ? {} : (patch.guardrails ?? {})) },
+  };
+  if (typeof merged.country === "string") merged.country = merged.country.trim().toUpperCase();
+  if (!merged.goals.enabled.includes(merged.goals.default)) merged.goals = { ...merged.goals, default: merged.goals.enabled[0] };
+  const parsed = playbookSchema.safeParse(merged);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { success: false, error: issue ? `${issue.path.join(" ")}: ${issue.message}` : "Check the values and try again" };
+  }
+  // Merge so other keys under settings.ads (profile, coach cache) survive.
+  const prevPlaybook = (ads.playbook as Record<string, unknown> | undefined) ?? {};
+  const nextAds = { ...ads, playbook: { ...prevPlaybook, ...parsed.data } };
+  const { error } = await admin
+    .from("tenants")
+    .update({ settings: { ...settings, ads: nextAds } })
+    .eq("slug", g.tenantSlug);
+  if (error) return { success: false, error: error.message };
+  revalidatePath(PATH);
+  return { success: true, playbook: parsed.data };
+}
+
 export async function listAdPagesAction(adAccountId: string): Promise<Result<{ pages: Array<{ id: string; name: string }> }>> {
   const g = await gate();
   if (!g.success) return g;
@@ -352,6 +421,9 @@ export interface LaunchReadiness {
   ready: boolean;
   /** Plain-language reasons a launch would fail, each with how to fix it. */
   blockers: Array<{ title: string; fix: string; href?: string }>;
+  /** Meta's minimum daily budget for the account, main units. Null = unknown, never blocks. */
+  minDailyBudget?: number | null;
+  currency?: string | null;
 }
 
 /**
@@ -368,7 +440,12 @@ export async function getLaunchReadinessAction(adAccountId: string): Promise<Res
     if (!conn) {
       return { success: true, readiness: { ready: false, blockers: [{ title: "The Meta connection is no longer active", fix: "Reconnect Meta Ads in Settings, Integrations.", href: "/settings/integrations" }] } };
     }
-    const r = await getMetaAccountReadiness(conn, account.external_account_id);
+    const { data: t } = await createAdminClient().from("tenants").select("settings").eq("slug", g.tenantSlug).maybeSingle();
+    const pageId = parseAdsProfile(((t?.settings ?? {}) as Record<string, unknown>).ads).defaultPageId;
+    const [r, page] = await Promise.all([
+      getMetaAccountReadiness(conn, account.external_account_id),
+      pageId ? getMetaPageAdAccess(conn, pageId) : Promise.resolve({ access: "unknown" as const, name: null }),
+    ]);
     const act = account.external_account_id.replace(/^act_/, "");
     const blockers: LaunchReadiness["blockers"] = [];
     if (r.permissionDenied || (r.tasks.length > 0 && !r.canCreate)) {
@@ -399,7 +476,17 @@ export async function getLaunchReadinessAction(adAccountId: string): Promise<Res
         href: `https://business.facebook.com/billing_hub/payment_settings?asset_id=${act}`,
       });
     }
-    return { success: true, readiness: { ready: blockers.length === 0, blockers } };
+    if (pageId && page.access === "no") {
+      blockers.push({
+        title: "Your Meta login can't run ads for this Facebook Page",
+        fix: pageRoleFix(page.name ? `${page.name} (${pageId})` : pageId),
+        href: `https://business.facebook.com/latest/settings/pages?selected_asset_id=${pageId}&selected_asset_type=page`,
+      });
+    }
+    return {
+      success: true,
+      readiness: { ready: blockers.length === 0, blockers, minDailyBudget: r.minDailyBudget, currency: r.currency ?? account.currency },
+    };
   } catch {
     // A failed check should never stop a launch that might work.
     return { success: true, readiness: { ready: true, blockers: [] } };
@@ -523,7 +610,16 @@ export async function writeAdCopyAction(input: { goal: LaunchGoal; brief: string
   const g = await gate();
   if (!g.success) return g;
   try {
-    const options = await writeAdCopy({ tenantSlug: g.tenantSlug, tenantName: g.tenantName, goal: input.goal, brief: input.brief.slice(0, 1000), cities: input.cities.slice(0, 10) });
+    const { data: t } = await createAdminClient().from("tenants").select("settings").eq("slug", g.tenantSlug).maybeSingle();
+    const { playbook } = playbookFromSettings((t?.settings ?? {}) as Record<string, unknown>);
+    const options = await writeAdCopy({
+      tenantSlug: g.tenantSlug,
+      tenantName: g.tenantName,
+      goal: input.goal,
+      brief: input.brief.slice(0, 1000),
+      cities: input.cities.slice(0, 10),
+      market: { countryName: countryName(playbook.country), win: playbook.win },
+    });
     return { success: true, options };
   } catch {
     return { success: false, error: "Couldn't write copy right now. Try again in a minute." };
@@ -549,17 +645,24 @@ export async function getAdsSummaryAction(input: { period: string; accountId: st
 
   try {
     const d = await getAdsDashboard(tenant.slug, { period: input.period, accountId: input.accountId });
-    const label = RESULT_LABEL[d.mainResultKind];
+    const label = resultLabelFor(d.mainResultKind, d.playbook);
     const facts = [
       `Spend ${money(d.kpis.spend, d.currency)}${d.deltas.spend != null ? ` (${d.deltas.spend > 0 ? "up" : "down"} ${pct(Math.abs(d.deltas.spend), 0)} on the previous period)` : ""}`,
       `${count(d.kpis.results)} ${label.many}${d.kpis.costPerResult != null ? ` at ${money(d.kpis.costPerResult, d.currency)} each` : ""}`,
       d.kpis.linkCtr != null ? `Link click rate ${pct(d.kpis.linkCtr, 2)}` : "",
       d.kpis.landingRate != null ? `${pct(d.kpis.landingRate, 0)} of link clicks loaded the site` : "",
-      d.business.targetCost ? `Target cost per sale or lead ${money(d.business.targetCost, d.currency)}` : "No target cost set",
+      d.business.targetCost ? `Target cost per ${d.playbook.win.singular} ${money(d.business.targetCost, d.currency)}` : "No target cost set",
       `${d.campaigns.filter((c) => c.status === "active").length} active campaigns of ${d.campaigns.length}`,
       d.hasPixel ? "Meta pixel connected" : "No Meta pixel connected",
     ].filter(Boolean);
-    const summary = await summarizeAds({ tenantSlug: tenant.slug, tenantName: tenant.name, periodLabel: d.period.label, facts, insights: d.insights });
+    const summary = await summarizeAds({
+      tenantSlug: tenant.slug,
+      tenantName: tenant.name,
+      periodLabel: d.period.label,
+      facts,
+      insights: d.insights,
+      market: { countryName: countryName(d.playbook.country), win: d.playbook.win },
+    });
     await admin
       .from("tenants")
       .update({ settings: { ...settings, ads: { ...ads, coachCache: { key: cacheKey, summary } } } })

@@ -43,7 +43,7 @@ export async function upsertAdAccount(params: {
       platform: params.platform,
       external_account_id: params.externalAccountId,
       account_name: params.accountName ?? null,
-      currency: params.currency ?? "NGN",
+      currency: params.currency ?? "USD", // Meta and TikTok always send one; the column is NOT NULL.
       timezone: params.timezone ?? null,
       connected_account_id: params.connectedAccountId ?? null,
       tiktok_connection_id: params.tiktokConnectionId ?? null,

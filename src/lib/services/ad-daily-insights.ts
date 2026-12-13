@@ -8,6 +8,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_AD_TIMEZONE } from "@/lib/ads/monthly-spend";
+import { getFallbackMarket } from "@/lib/services/ads-playbook";
 import { mapAdDailyRows, type AdDailyAccount, type AdDailyRow, type AdDailyRowInput } from "@/lib/ads/daily-insights";
 
 const PAGE_SIZE = 1000;
@@ -24,14 +25,15 @@ export async function getAdTimezone(tenantSlug: string): Promise<string> {
   const admin = createAdminClient();
   const { data, error } = await admin.from("ad_accounts").select("timezone").eq("tenant_slug", tenantSlug);
   if (error) throw new Error(`ad_accounts: ${error.message}`);
-  return ((data ?? []).find((a) => a.timezone)?.timezone as string | undefined) ?? DEFAULT_AD_TIMEZONE;
+  const own = (data ?? []).find((a) => a.timezone)?.timezone as string | undefined;
+  return own ?? (await getFallbackMarket(tenantSlug).catch(() => null))?.timezone ?? DEFAULT_AD_TIMEZONE;
 }
 
 /** Campaign-level rows with since <= date <= until (inclusive), paged past PostgREST's row cap. */
 export async function getAdDailyInsights(tenantSlug: string, since: string, until: string): Promise<AdDailyResponse> {
   const admin = createAdminClient();
   const [accountsRes, campaignsRes] = await Promise.all([
-    admin.from("ad_accounts").select("id, account_name, external_account_id, timezone").eq("tenant_slug", tenantSlug),
+    admin.from("ad_accounts").select("id, account_name, external_account_id, timezone, currency").eq("tenant_slug", tenantSlug),
     admin.from("ad_campaigns").select("ad_account_id, external_id, name").eq("tenant_slug", tenantSlug),
   ]);
   if (accountsRes.error) throw new Error(`ad_accounts: ${accountsRes.error.message}`);
@@ -40,7 +42,11 @@ export async function getAdDailyInsights(tenantSlug: string, since: string, unti
   const accounts = new Map<string, AdDailyAccount>(
     (accountsRes.data ?? []).map((a) => [
       a.id as string,
-      { name: (a.account_name as string | null) ?? null, externalAccountId: (a.external_account_id as string | null) ?? null },
+      {
+        name: (a.account_name as string | null) ?? null,
+        externalAccountId: (a.external_account_id as string | null) ?? null,
+        currency: (a.currency as string | null) ?? null,
+      },
     ])
   );
   const campaignNames = new Map<string, string>(
@@ -77,6 +83,9 @@ export async function getAdDailyInsights(tenantSlug: string, since: string, unti
     if (!data || data.length < PAGE_SIZE) break;
   }
 
-  const timezone = ((accountsRes.data ?? []).find((a) => a.timezone)?.timezone as string | undefined) ?? DEFAULT_AD_TIMEZONE;
-  return { since, until, timezone, rows: mapAdDailyRows(rows, campaignNames, accounts) };
+  const own = (accountsRes.data ?? []).find((a) => a.timezone)?.timezone as string | undefined;
+  const ownCurrency = (accountsRes.data ?? []).find((a) => a.currency)?.currency as string | undefined;
+  const fallback = own && ownCurrency ? null : await getFallbackMarket(tenantSlug).catch(() => null);
+  const timezone = own ?? fallback?.timezone ?? DEFAULT_AD_TIMEZONE;
+  return { since, until, timezone, rows: mapAdDailyRows(rows, campaignNames, accounts, ownCurrency ?? fallback?.currency) };
 }

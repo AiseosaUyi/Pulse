@@ -7,8 +7,10 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/Toaster";
 import { createAdImageUpload, getLaunchReadinessAction, launchAdAction, type LaunchReadiness, previewLaunchAction, turnOnLaunchAction, writeAdCopyAction } from "@/lib/actions/ads-control";
-import { CTA_LABEL, CTA_OPTIONS, GOAL_INFO, HEADLINE_MAX, LAUNCH_GOALS, MIN_DAILY_BUDGET, PRIMARY_TEXT_VISIBLE, suggestedDailyBudget, type CtaOption, type LaunchGoal } from "@/lib/ads/launch-plan";
+import { CTA_LABEL, CTA_OPTIONS, dailyBudgetProblem, GOAL_INFO, HEADLINE_MAX, PRIMARY_TEXT_VISIBLE, suggestedDailyBudget, type CtaOption, type LaunchGoal } from "@/lib/ads/launch-plan";
 import { money } from "@/lib/ads/metrics";
+import { countryName } from "@/lib/ads/market";
+import { goalCards } from "@/lib/ads/playbook";
 import type { AdCopyOption } from "@/lib/ai/ads-coach";
 import type { AdsProfile } from "@/lib/ads/profile";
 import { useAdsUi, type WizardPrefill } from "./ads-ui";
@@ -29,6 +31,8 @@ interface WizardProps {
   targetCost: number | null;
   currency: string;
   pageName: string;
+  /** Country, currency and timezone in use for this tenant. */
+  market: { country: string; currency: string; timezone: string };
 }
 
 /** Mounted fresh every time it opens, so the form always starts from the prefill. */
@@ -38,15 +42,20 @@ export function NewAdWizard(props: WizardProps) {
   return <WizardBody key={wizard.nonce ?? 0} prefill={wizard} {...props} />;
 }
 
-function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill }: WizardProps & { prefill: WizardPrefill }) {
-  const { closeWizard, openTab } = useAdsUi();
+function WizardBody({ accounts, profile, targetCost, currency, pageName, market, prefill }: WizardProps & { prefill: WizardPrefill }) {
+  const { closeWizard, openTab, playbook } = useAdsUi();
+  const place = countryName(market.country);
+  const cards = goalCards(playbook, GOAL_INFO);
   const router = useRouter();
   const open = true;
 
   const [step, setStep] = useState(prefill.brief || prefill.primaryText ? 1 : 0);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId);
-  const [goal, setGoal] = useState<LaunchGoal>(account?.hasPixel ? "sales" : "traffic");
+  const goalUsable = (g: LaunchGoal) => !GOAL_INFO[g].soon && !(GOAL_INFO[g].needsPixel && !account?.hasPixel);
+  const [goal, setGoal] = useState<LaunchGoal>(() =>
+    goalUsable(playbook.goals.default) ? playbook.goals.default : (cards.find((c) => goalUsable(c.goal))?.goal ?? "traffic")
+  );
   const [brief, setBrief] = useState(prefill.brief ?? "");
   const [primaryText, setPrimaryText] = useState(prefill.primaryText ?? "");
   const [headline, setHeadline] = useState(prefill.headline ?? "");
@@ -58,7 +67,11 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const [cities, setCities] = useState(profile.cities.join(", "));
   const [ageMin, setAgeMin] = useState(profile.ageMin);
   const [ageMax, setAgeMax] = useState(profile.ageMax);
-  const [budget, setBudget] = useState(suggestedDailyBudget(targetCost));
+  const [budgetText, setBudgetText] = useState(() => {
+    const v = suggestedDailyBudget(targetCost, null, profile.monthlyBudget);
+    return v ? String(v) : "";
+  });
+  const budget = Number(budgetText) || 0;
   const [endDate, setEndDate] = useState("");
   const [name, setName] = useState(() => `Pulse · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`);
   const [options, setOptions] = useState<AdCopyOption[] | null>(null);
@@ -87,6 +100,9 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   }, [accountId]);
   const ready = (accountId ? (readiness[accountId] ?? "checking") : undefined) as LaunchReadiness | "checking" | undefined;
   const blocked = !!ready && ready !== "checking" && !ready.ready;
+  // Meta's own minimum for this account. Unknown never blocks.
+  const minDaily = ready && ready !== "checking" ? (ready.minDailyBudget ?? null) : null;
+  const budgetProblem = dailyBudgetProblem(budget, minDaily, (n) => money(n, currency));
 
   const noPage = !profile.defaultPageId;
   const firstLine = primaryText.split("\n")[0] ?? "";
@@ -98,7 +114,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
   const stepValid = [
     !!account && !(GOAL_INFO[goal].needsPixel && !account.hasPixel) && !blocked,
     checks.every((c) => c.ok || ("soft" in c && c.soft)),
-    budget >= MIN_DAILY_BUDGET && ageMin <= ageMax,
+    !budgetProblem && ageMin <= ageMax,
     !blocked,
   ];
   const weekly = targetCost ? Math.round((budget * 7) / targetCost) : null;
@@ -244,9 +260,9 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               {!blocked && <ReadinessNote state={ready} />}
               <p className="text-sm font-medium text-foreground">What should this ad get you?</p>
               <div className="grid gap-2 sm:grid-cols-2">
-                {LAUNCH_GOALS.map((g) => {
+                {cards.map(({ goal: g, label, line }) => {
                   const info = GOAL_INFO[g];
-                  const blocked = !!info.soon || (info.needsPixel && !account?.hasPixel);
+                  const blocked = !goalUsable(g);
                   return (
                     <button
                       key={g}
@@ -254,8 +270,8 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
                       disabled={blocked}
                       className={`rounded-xl border p-3 text-left transition-colors disabled:opacity-50 ${goal === g ? "border-primary-500 bg-primary-50" : "border-border hover:bg-sidebar/50"}`}
                     >
-                      <p className="text-sm font-semibold text-foreground">{info.label}</p>
-                      <p className="text-xs text-text-secondary mt-0.5">{info.line}</p>
+                      <p className="text-sm font-semibold text-foreground">{label}</p>
+                      <p className="text-xs text-text-secondary mt-0.5">{line}</p>
                       {info.soon ? (
                         <p className="text-[11px] text-text-muted mt-1">Soon. Make WhatsApp ads in Meta Ads Manager for now.</p>
                       ) : (
@@ -276,7 +292,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               <div className="rounded-xl border border-dashed border-border p-3">
                 <label className="block">
                   <span className="text-xs font-medium text-foreground">What is this ad about?</span>
-                  <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={2} placeholder="e.g. Chilled drinks delivered in under an hour for house parties this weekend" className={inputCls} />
+                  <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={2} placeholder={playbook.examples.brief ? `e.g. ${playbook.examples.brief}` : "e.g. What you sell, who it is for and why now"} className={inputCls} />
                 </label>
                 <Button size="xs" variant="outline" className="mt-2" onClick={write} disabled={writing}>
                   {writing ? <Loader2 className="animate-spin" /> : <Sparkles />} Write it for me
@@ -362,7 +378,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
             <>
               <label className="block">
                 <span className="text-xs font-medium text-foreground">Where</span>
-                <input value={cities} onChange={(e) => setCities(e.target.value)} placeholder="Lagos, Abuja. Leave empty for all of Nigeria" className={inputCls} />
+                <input value={cities} onChange={(e) => setCities(e.target.value)} placeholder={`${playbook.examples.places ? `${playbook.examples.places}. ` : ""}Leave empty for all of ${place}`} className={inputCls} />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
@@ -374,14 +390,24 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
                   <input type="number" min={18} max={65} value={ageMax} onChange={(e) => setAgeMax(Number(e.target.value))} className={inputCls} />
                 </label>
               </div>
-              <p className="text-xs text-text-muted">{ageMax === 65 ? "Advantage+ audience is on: Meta treats these as a starting point and finds more people like your buyers." : "Meta shows the ad only to these ages. Set the top age to 65 to let Advantage+ audience find more people like your buyers."} Ads run on Facebook and Instagram only, never Audience Network, which brings accidental clicks.</p>
+              <p className="text-xs text-text-muted">{ageMax === 65 ? "Advantage+ audience is on: Meta treats these as a starting point and finds more people like your customers." : "Meta shows the ad only to these ages. Set the top age to 65 to let Advantage+ audience find more people like your customers."} Ads run on Facebook and Instagram only, never Audience Network, which brings accidental clicks.</p>
               <label className="block">
                 <span className="text-xs font-medium text-foreground">Daily budget ({currency})</span>
-                <input type="number" min={MIN_DAILY_BUDGET} step={500} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className={inputCls} />
+                <input
+                  type="number"
+                  min={minDaily ?? 0}
+                  step="any"
+                  value={budgetText}
+                  onChange={(e) => setBudgetText(e.target.value)}
+                  placeholder={minDaily ? `At least ${minDaily}` : "Amount per day"}
+                  className={inputCls}
+                />
+                {budgetText && budgetProblem && <span className="mt-1 block text-[11px] text-status-red">{budgetProblem}</span>}
                 <span className="mt-1 block text-[11px] text-text-muted">
                   {weekly != null
-                    ? `At your ${money(targetCost ?? 0, currency)} target this buys about ${weekly} results a week. Meta learns best with 2 or more a day.`
-                    : "Start with at least 2 times what you would pay for one customer, so Meta has room to learn."}
+                    ? `At your ${money(targetCost ?? 0, currency)} target this buys about ${weekly} ${playbook.win.plural} a week. Meta learns best with 2 or more a day.`
+                    : `Start with at least 2 times what you would pay for one ${playbook.win.singular}, so Meta has room to learn.`}
+                  {minDaily ? ` Meta's minimum on this account is ${money(minDaily, currency)} a day.` : ""}
                 </span>
               </label>
               <label className="block">
@@ -397,9 +423,9 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, prefill
               </label>
               <dl className="grid grid-cols-2 gap-2 rounded-xl bg-sidebar/40 p-3 text-xs">
                 <dt className="text-text-muted">Goal</dt>
-                <dd className="text-foreground">{GOAL_INFO[goal].label}</dd>
+                <dd className="text-foreground">{cards.find((c) => c.goal === goal)?.label ?? GOAL_INFO[goal].label}</dd>
                 <dt className="text-text-muted">Where</dt>
-                <dd className="text-foreground">{cities || "All of Nigeria"}</dd>
+                <dd className="text-foreground">{cities || `All of ${place}`}</dd>
                 <dt className="text-text-muted">Who</dt>
                 <dd className="text-foreground">
                   Age {ageMin} to {ageMax}, Advantage+ {ageMax === 65 ? "on" : "off"}

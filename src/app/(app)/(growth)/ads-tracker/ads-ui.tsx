@@ -10,7 +10,8 @@ import { useDialogs } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toaster";
 import { changeCampaignBudget, setAdObjectStatus } from "@/lib/actions/ads-control";
 import { stepBudget } from "@/lib/ads/control-guards";
-import { money } from "@/lib/ads/metrics";
+import { money, resultLabelFor, type ResultKind, type ResultLabel } from "@/lib/ads/metrics";
+import type { Playbook } from "@/lib/ads/playbook";
 
 export type AdsTab = "creatives" | "guardrails" | "critic" | "competitors" | "setup";
 
@@ -31,6 +32,10 @@ export interface CriticPrefill {
 interface Ctx {
   canEdit: boolean;
   currency: string;
+  /** What this tenant's ads are for. All wording about results comes from here. */
+  playbook: Playbook;
+  /** Wording for a result kind, in the playbook's words for the tenant's win. */
+  labelFor: (kind: ResultKind) => ResultLabel;
   tab: AdsTab;
   openTab: (tab: AdsTab, focus?: string) => void;
   focus: string | null;
@@ -46,7 +51,19 @@ interface Ctx {
 
 const AdsUiContext = createContext<Ctx | null>(null);
 
-export function AdsUiProvider({ canEdit, currency, initialTab = "creatives", children }: { canEdit: boolean; currency: string; initialTab?: AdsTab; children: React.ReactNode }) {
+export function AdsUiProvider({
+  canEdit,
+  currency,
+  playbook,
+  initialTab = "creatives",
+  children,
+}: {
+  canEdit: boolean;
+  currency: string;
+  playbook: Playbook;
+  initialTab?: AdsTab;
+  children: React.ReactNode;
+}) {
   const [tab, setTab] = useState<AdsTab>(initialTab);
   const [focus, setFocus] = useState<string | null>(null);
   const [wizard, setWizard] = useState<WizardPrefill | null>(null);
@@ -63,6 +80,8 @@ export function AdsUiProvider({ canEdit, currency, initialTab = "creatives", chi
     () => ({
       canEdit,
       currency,
+      playbook,
+      labelFor: (kind: ResultKind) => resultLabelFor(kind, playbook),
       tab,
       openTab,
       focus,
@@ -77,7 +96,7 @@ export function AdsUiProvider({ canEdit, currency, initialTab = "creatives", chi
       helpOpen,
       setHelpOpen,
     }),
-    [canEdit, currency, tab, openTab, focus, wizard, critic, helpOpen]
+    [canEdit, currency, playbook, tab, openTab, focus, wizard, critic, helpOpen]
   );
   return <AdsUiContext.Provider value={value}>{children}</AdsUiContext.Provider>;
 }

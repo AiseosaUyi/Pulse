@@ -11,7 +11,7 @@ export const adsProfileSchema = z.object({
   averageOrderValue: z.number().positive().max(100_000_000).nullable(),
   /** Gross margin as a percent, 1 to 100. */
   marginPct: z.number().min(1).max(100).nullable(),
-  /** Default audience locations for new ads, e.g. ["Lagos", "Abuja"]. */
+  /** Default audience locations for new ads, e.g. two city names. */
   cities: z.array(z.string().trim().min(1).max(60)).max(20),
   ageMin: z.number().int().min(18).max(65),
   ageMax: z.number().int().min(18).max(65),

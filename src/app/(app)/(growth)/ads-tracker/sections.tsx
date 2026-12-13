@@ -12,13 +12,13 @@ function daysRunning(firstSeenAtIso: string): number {
   return Math.max(1, Math.round((Date.now() - new Date(firstSeenAtIso).getTime()) / 86400000));
 }
 
-/** Meta's public Ad Library, searched for this name in Nigeria. Works for anyone, no token. */
-function adLibraryUrl(name: string): string {
-  const q = new URLSearchParams({ active_status: "active", ad_type: "all", country: "NG", q: name, search_type: "keyword_unordered", media_type: "all" });
+/** Meta's public Ad Library, searched for this name in the tenant's country. Works for anyone, no token. */
+function adLibraryUrl(name: string, country: string): string {
+  const q = new URLSearchParams({ active_status: "active", ad_type: "all", country, q: name, search_type: "keyword_unordered", media_type: "all" });
   return `https://www.facebook.com/ads/library/?${q.toString()}`;
 }
 
-export async function CompetitorsSection({ tenantSlug }: { tenantSlug: string }) {
+export async function CompetitorsSection({ tenantSlug, country }: { tenantSlug: string; country: string }) {
   const [ads, competitors] = await Promise.all([
     listCompetitorAds(tenantSlug, { activeOnly: true, limit: 12 }),
     getCompetitors(tenantSlug),
@@ -85,7 +85,7 @@ export async function CompetitorsSection({ tenantSlug }: { tenantSlug: string })
                   {c.weaknesses[0] && <p className="truncate text-[11px] text-text-muted">Weak spot: {c.weaknesses[0]}</p>}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <a href={adLibraryUrl(c.name)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline">
+                  <a href={adLibraryUrl(c.name, country)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline">
                     Their ads <ExternalLink className="size-3" />
                   </a>
                   <BeatThisButton name={c.name} weakSpot={c.weaknesses[0] ?? null} />

@@ -11,16 +11,12 @@ import {
   creativeVariantGroupKey,
 } from "@/lib/integrations/meta-ad-library";
 import { upsertCompetitorAd, markStaleCompetitorAdsInactive } from "@/lib/services/competitor-ads";
+import { playbookFromSettings } from "@/lib/services/ads-playbook";
 
 export const maxDuration = 300;
 
-// TODO: derive per-tenant from a real country setting once one exists
-// (tenants.settings.audienceConfig currently stores city names, e.g.
-// "Lagos"/"Abuja", not ISO country codes — see tenant-seo-config.ts's
-// serpRegionFromAudience for the same gap in the SEO module). Hardcoding
-// NG here is honest about matching Pulse's only two currently-real
-// tenants (Gruve, Sippy), not a generalized solution.
-const DEFAULT_COUNTRY = "NG";
+// Each tenant's competitors are searched in that tenant's own country: the
+// ads playbook's country (tenants.settings.ads.playbook), else its fallback.
 
 interface CompetitorRow {
   id: string;
@@ -50,9 +46,16 @@ export async function GET(request: Request): Promise<Response> {
   let errors = 0;
   const syncStartedAt = new Date().toISOString();
 
+  const tenantIds = [...new Set((competitors as CompetitorRow[]).map((c) => c.tenant_id))];
+  const { data: tenants } = tenantIds.length ? await admin.from("tenants").select("slug, settings").in("slug", tenantIds) : { data: [] };
+  const countryByTenant = new Map<string, string>(
+    (tenants ?? []).map((t) => [t.slug as string, playbookFromSettings((t.settings ?? {}) as Record<string, unknown>).playbook.country])
+  );
+
   for (const c of competitors as CompetitorRow[]) {
     try {
-      const ads = await searchMetaAdLibrary(c.name, [DEFAULT_COUNTRY], true);
+      const country = countryByTenant.get(c.tenant_id) ?? playbookFromSettings(null).playbook.country;
+      const ads = await searchMetaAdLibrary(c.name, [country], true);
       for (const ad of ads) {
         await upsertCompetitorAd({
           tenantSlug: c.tenant_id,

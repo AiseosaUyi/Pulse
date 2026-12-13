@@ -50,8 +50,9 @@ describe("month helpers", () => {
     expect(monthEndDate("2028-02")).toBe("2028-02-29");
   });
 
-  it("picks the most common currency, NGN when none", () => {
-    expect(pickCurrency([])).toBe("NGN");
+  it("picks the most common currency, the given fallback when none", () => {
+    expect(pickCurrency([])).toBe("USD");
+    expect(pickCurrency([], "NGN")).toBe("NGN");
     expect(pickCurrency(["USD", "NGN", "USD"])).toBe("USD");
   });
 });

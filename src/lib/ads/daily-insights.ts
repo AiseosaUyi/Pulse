@@ -3,8 +3,8 @@
 // in src/lib/services/ad-daily-insights.ts.
 //
 // Input rows are campaign-level `ad_insights_daily` rows. Dates are the stored
-// `date` column as-is (YYYY-MM-DD, already in the ad account's own timezone,
-// Africa/Lagos for Sippy). `results` is the table's `conversions` column (the
+// `date` column as-is (YYYY-MM-DD, already in the ad account's own
+// timezone). `results` is the table's `conversions` column (the
 // platform's reported purchase conversions). `actions` is Meta's raw action
 // list for the day, so a caller can count its own result type (for example
 // messaging conversations started, which `conversions` does not include).
@@ -77,6 +77,7 @@ export interface AdDailyRowInput {
 export interface AdDailyAccount {
   name: string | null;
   externalAccountId: string | null;
+  currency?: string | null;
 }
 
 export interface AdDailyAction {
@@ -121,7 +122,9 @@ export function actionsFromRaw(raw: unknown): AdDailyAction[] {
 export function mapAdDailyRows(
   rows: AdDailyRowInput[],
   campaignNames: Map<string, string>,
-  accounts: Map<string, AdDailyAccount>
+  accounts: Map<string, AdDailyAccount>,
+  /** Used when neither the row nor its account has a currency. */
+  fallbackCurrency = "USD"
 ): AdDailyRow[] {
   return rows
     .map((r) => {
@@ -132,7 +135,7 @@ export function mapAdDailyRows(
         campaignName: campaignNames.get(`${r.adAccountId}:${r.externalId}`) || `Unknown campaign ${r.externalId}`,
         accountId: account?.externalAccountId ?? null,
         accountName: account?.name ?? null,
-        currency: r.currency || "NGN",
+        currency: r.currency || account?.currency || fallbackCurrency,
         spend: Math.round(num(r.spend) * 100) / 100,
         impressions: num(r.impressions),
         clicks: num(r.clicks),
