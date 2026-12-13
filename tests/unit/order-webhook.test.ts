@@ -47,6 +47,12 @@ describe("parseOrderWebhookBody", () => {
       eventSourceUrl: "https://shop.example/checkout",
     });
     expect(r.order.customer?.userAgent).toBe("UA");
+    expect(r.order.eventId).toBeNull();
+  });
+
+  it("keeps the store's own Meta event id so Meta counts the sale once", () => {
+    const r = parseOrderWebhookBody({ ...fullBody, event_id: "PSK_ref_9" });
+    expect(r.ok && r.order.eventId).toBe("PSK_ref_9");
   });
 
   it("rejects an unknown status instead of storing it as created", () => {

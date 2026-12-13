@@ -42,6 +42,8 @@ export interface ParsedOrderWebhook {
   /** Unix seconds; null when the body had none (caller uses now). */
   eventTime: number | null;
   eventSourceUrl: string | null;
+  /** Meta event id the store's own pixel / Conversions API used for this sale, so Meta counts it once. */
+  eventId: string | null;
   customer: OrderCustomer | null;
 }
 
@@ -101,6 +103,7 @@ export function parseOrderWebhookBody(body: Record<string, unknown>): ParseResul
       },
       eventTime,
       eventSourceUrl: url && /^https?:\/\//i.test(url) ? url : null,
+      eventId: str(typeof body.event_id === "number" ? String(body.event_id) : body.event_id, 200),
       customer,
     },
   };

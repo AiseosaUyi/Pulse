@@ -10,7 +10,8 @@
 //   external_id, status (created|paid|fulfilled|refunded|cancelled),
 //   channel (web|whatsapp|phone|dm), amount (main currency units), currency,
 //   source, utm_source, utm_medium, utm_campaign, utm_content,
-//   event_time (unix seconds), event_source_url,
+//   event_time (unix seconds), event_source_url, event_id (the Meta event
+//   id the store's own pixel used for this sale, for dedup),
 //   customer { email, phone, ip, user_agent, fbc, fbp }
 //
 // One order row per (tenant, external_id); every call appends an
@@ -175,7 +176,7 @@ export async function POST(req: Request) {
         tenantSlug,
         orderId,
         // The store's order id, so a browser pixel fire using the same id is deduplicated by Meta.
-        eventId: input.externalId ?? orderId,
+        eventId: input.eventId ?? input.externalId ?? orderId,
         metaEventName: decision.metaEvent,
         tiktokEventName: decision.tiktokEvent,
         amount: input.amount,
