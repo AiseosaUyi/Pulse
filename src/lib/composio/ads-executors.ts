@@ -541,7 +541,6 @@ export async function createMetaAdSet(
     campaignId: string;
     name: string;
     optimizationGoal: string;
-    destinationType?: string;
     promotedObject?: Record<string, unknown>;
     targeting: Record<string, unknown>;
     startTime?: string;
@@ -555,7 +554,6 @@ export async function createMetaAdSet(
     status: "PAUSED",
     billing_event: "IMPRESSIONS",
     optimization_goal: input.optimizationGoal,
-    ...(input.destinationType ? { destination_type: input.destinationType } : {}),
     ...(input.promotedObject ? { promoted_object: input.promotedObject } : {}),
     targeting: input.targeting,
     ...(input.startTime ? { start_time: input.startTime } : {}),
@@ -564,51 +562,37 @@ export async function createMetaAdSet(
   return pickId(data);
 }
 
-export async function createMetaAdCreative(
+/**
+ * Composio's METAADS_CREATE_AD takes the creative inline (no creative_id) in
+ * its own shape: type, page_id, message, image_url, website_url,
+ * call_to_action. It has no headline field.
+ */
+export async function createMetaAd(
   conn: ResolvedConnection,
   input: {
     accountId: string;
+    adSetId: string;
     name: string;
     pageId: string;
-    link: string;
     message: string;
-    headline: string;
-    description?: string;
     imageUrl: string;
-    callToAction: { type: string; value: Record<string, unknown> };
+    link: string;
+    callToAction: string;
   }
-): Promise<string> {
-  const data = await exec("METAADS_CREATE_AD_CREATIVE", conn, {
-    account_id: actId(input.accountId),
-    name: input.name,
-    creative: {
-      name: input.name,
-      object_story_spec: {
-        page_id: input.pageId,
-        link_data: {
-          link: input.link,
-          message: input.message,
-          name: input.headline,
-          ...(input.description ? { description: input.description } : {}),
-          picture: input.imageUrl,
-          call_to_action: input.callToAction,
-        },
-      },
-    },
-  });
-  return pickId(data);
-}
-
-export async function createMetaAd(
-  conn: ResolvedConnection,
-  input: { accountId: string; adSetId: string; creativeId: string; name: string }
 ): Promise<string> {
   const data = await exec("METAADS_CREATE_AD", conn, {
     ad_account_id: actId(input.accountId),
     ad_set_id: input.adSetId,
     name: input.name,
     status: "PAUSED",
-    creative: { creative_id: input.creativeId },
+    creative: {
+      type: "IMAGE",
+      page_id: input.pageId,
+      message: input.message,
+      image_url: input.imageUrl,
+      website_url: input.link,
+      call_to_action: input.callToAction,
+    },
   });
   return pickId(data);
 }

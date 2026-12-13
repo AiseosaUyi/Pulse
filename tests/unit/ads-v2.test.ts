@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compare, computeMetrics, periodRange, resultKindFor, type InsightRow } from "@/lib/ads/metrics";
 import { buildInsights, healthByTarget, type CampaignInput, type InsightsInput } from "@/lib/ads/insights";
 import { canChangeLiveAds, checkBudgetChange, stepBudget } from "@/lib/ads/control-guards";
-import { buildLaunchPlan, geoTargeting, launchInputSchema, suggestedDailyBudget, type LaunchInput } from "@/lib/ads/launch-plan";
+import { buildLaunchPlan, geoTargeting, launchInputSchema, normalizeCta, suggestedDailyBudget, type LaunchInput } from "@/lib/ads/launch-plan";
 import { businessNumbers, citiesFromGeoScope, parseAdsProfile } from "@/lib/ads/profile";
 
 const row = (p: Partial<InsightRow> = {}): InsightRow => ({
@@ -315,7 +315,7 @@ describe("launch plan", () => {
     primaryText: "House party tonight? Chilled drinks at your door in an hour.",
     headline: "Drinks in an hour",
     description: null,
-    cta: "ORDER_NOW",
+    cta: "SHOP_NOW",
     link: "https://sippy.life",
     imageUrl: "https://cdn.example.com/a.jpg",
     pageId: "12345",
@@ -328,25 +328,34 @@ describe("launch plan", () => {
 
   it("validates the form", () => {
     expect(launchInputSchema.safeParse(base).success).toBe(true);
+    expect(launchInputSchema.safeParse({ ...base, headline: "" }).success).toBe(true);
     expect(launchInputSchema.safeParse({ ...base, link: null }).success).toBe(false);
-    expect(launchInputSchema.safeParse({ ...base, goal: "messages", link: null }).success).toBe(true);
+    // Composio can't build WhatsApp ads yet.
+    expect(launchInputSchema.safeParse({ ...base, goal: "messages", link: null }).success).toBe(false);
     expect(launchInputSchema.safeParse({ ...base, ageMin: 50, ageMax: 30 }).success).toBe(false);
-    expect(launchInputSchema.safeParse({ ...base, dailyBudget: 500 }).success).toBe(false);
+    // Meta refused ₦1,000 a day on Sippy Life (subcode 3858558).
+    expect(launchInputSchema.safeParse({ ...base, dailyBudget: 1000 }).success).toBe(false);
   });
 
-  it("traffic optimises for landing page views with a campaign budget in kobo", () => {
+  it("traffic optimises for link clicks (Composio's enum) with a campaign budget in kobo", () => {
     const p = buildLaunchPlan(base, { pixelId: null });
     expect(p.campaign).toEqual({ name: "Weekend drinks", objective: "OUTCOME_TRAFFIC", dailyBudgetMinor: 300000 });
-    expect(p.adSet.optimizationGoal).toBe("LANDING_PAGE_VIEWS");
-    expect(p.adSet.destinationType).toBe("WEBSITE");
+    expect(p.adSet.optimizationGoal).toBe("LINK_CLICKS");
+    expect(p.adSet).not.toHaveProperty("destinationType");
     expect(p.adSet.targetingBase.publisher_platforms).toEqual(["facebook", "instagram"]);
-    expect(p.creative.callToAction).toEqual({ type: "ORDER_NOW", value: { link: "https://sippy.life" } });
+    expect(p.creative).toEqual({ link: "https://sippy.life", message: base.primaryText, callToAction: "SHOP_NOW" });
   });
 
-  it("messages goes to WhatsApp", () => {
-    const p = buildLaunchPlan({ ...base, goal: "messages", link: null }, { pixelId: null });
-    expect(p.adSet).toMatchObject({ optimizationGoal: "CONVERSATIONS", destinationType: "WHATSAPP", promotedObject: { page_id: "12345" } });
-    expect(p.creative.callToAction.type).toBe("WHATSAPP_MESSAGE");
+  it("Advantage+ audience only with the top age at 65", () => {
+    expect(buildLaunchPlan(base, { pixelId: null }).adSet.targetingBase.targeting_automation).toEqual({ advantage_audience: 0 });
+    expect(buildLaunchPlan({ ...base, ageMax: 65 }, { pixelId: null }).adSet.targetingBase.targeting_automation).toEqual({ advantage_audience: 1 });
+  });
+
+  it("maps old buttons to ones Composio takes", () => {
+    expect(normalizeCta("ORDER_NOW")).toBe("SHOP_NOW");
+    expect(normalizeCta("BOOK_TRAVEL")).toBe("BOOK_NOW");
+    expect(normalizeCta("LEARN_MORE")).toBe("LEARN_MORE");
+    expect(buildLaunchPlan({ ...base, cta: "ORDER_NOW" as never }, { pixelId: null }).creative.callToAction).toBe("SHOP_NOW");
   });
 
   it("sales needs a pixel", () => {
@@ -354,17 +363,20 @@ describe("launch plan", () => {
     expect(buildLaunchPlan({ ...base, goal: "sales" }, { pixelId: "999" }).adSet.promotedObject).toEqual({ pixel_id: "999", custom_event_type: "PURCHASE" });
   });
 
-  it("geo targeting", () => {
-    expect(geoTargeting([])).toEqual({ countries: ["NG"] });
-    expect(geoTargeting([{ key: "2575", type: "region" }, { key: "1", type: "city" }])).toEqual({
-      regions: [{ key: "2575" }],
-      cities: [{ key: "1", radius: 25, distance_unit: "kilometer" }],
+  it("geo targeting in Composio's shape", () => {
+    expect(geoTargeting([])).toEqual({ location_type: "countries", locations: ["NG"] });
+    expect(geoTargeting([{ key: "1630653", type: "city" }, { key: "1611075", type: "city" }])).toEqual({
+      location_type: "cities",
+      locations: ["1630653", "1611075"],
+      location_radius: 16,
     });
+    expect(geoTargeting([{ key: "2575", type: "region" }])).toEqual({ location_type: "regions", locations: ["2575"] });
+    expect(() => geoTargeting([{ key: "2575", type: "region" }, { key: "1", type: "city" }])).toThrow(/cities or states/);
   });
 
   it("suggested budget", () => {
     expect(suggestedDailyBudget(null)).toBe(3000);
-    expect(suggestedDailyBudget(500)).toBe(2000);
+    expect(suggestedDailyBudget(500)).toBe(3000);
     expect(suggestedDailyBudget(1800)).toBe(3500);
   });
 });

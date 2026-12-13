@@ -440,9 +440,17 @@ export async function launchAdAction(
   const admin = createAdminClient();
   let launchId = raw.launchId ?? null;
   if (launchId) {
-    // Retry: only a failed launch of this tenant can resume.
-    const { data } = await admin.from("ad_launches").select("id, status").eq("id", launchId).eq("tenant_slug", g.tenantSlug).maybeSingle();
+    // Retry: only a failed launch of this tenant can resume. It resumes with
+    // the form as it is now, so a fix made after the error is used. Once the
+    // campaign exists, its name and budget stay as Meta has them.
+    const { data } = await admin.from("ad_launches").select("id, status, input, steps").eq("id", launchId).eq("tenant_slug", g.tenantSlug).maybeSingle();
     if (!data || data.status === "created") launchId = null;
+    else {
+      const prev = data.input as LaunchInput;
+      const made = !!(data.steps as { campaignId?: string } | null)?.campaignId;
+      const input = made ? { ...parsed.data, name: prev.name, dailyBudget: prev.dailyBudget } : parsed.data;
+      await admin.from("ad_launches").update({ input, ...(made ? {} : { steps: {} }) }).eq("id", launchId);
+    }
   }
   if (!launchId) {
     const { data, error } = await admin

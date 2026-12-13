@@ -8,7 +8,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveConnectionById } from "@/lib/composio/resolve-alias";
 import {
   createMetaAd,
-  createMetaAdCreative,
   createMetaAdSet,
   createMetaCampaign,
   verifyMetaCampaignBudget,
@@ -33,6 +32,7 @@ function friendly(err: unknown): string {
   if (/whatsapp/i.test(msg)) return "Meta refused the WhatsApp setup. Link a WhatsApp number to the Facebook Page first.";
   if (/Meta saved a budget/.test(msg)) return `${msg}. The campaign is paused and nothing was spent. Tell the Pulse team so they can fix the budget format.`;
   if (/pixel/i.test(msg)) return "Meta refused the pixel. Check the pixel id in Setup.";
+  if (/3858558/.test(msg)) return "Meta says the daily budget is below its minimum for this ad account. Raise it and try again.";
   return msg.replace(/^Composio tool \S+ failed: /, "Meta said: ").slice(0, 300);
 }
 
@@ -96,20 +96,9 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
         campaignId: steps.campaignId,
         name: plan.adSet.name,
         optimizationGoal: plan.adSet.optimizationGoal,
-        destinationType: plan.adSet.destinationType,
         promotedObject: plan.adSet.promotedObject,
-        targeting: { ...plan.adSet.targetingBase, geo_locations: geoTargeting(steps.geo) },
+        targeting: { ...plan.adSet.targetingBase, ...geoTargeting(steps.geo) },
         endTime: plan.adSet.endTime,
-      });
-      await save({});
-    }
-
-    if (!steps.creativeId) {
-      steps.creativeId = await createMetaAdCreative(conn, {
-        accountId: account.external_account_id,
-        pageId: input.pageId,
-        imageUrl: input.imageUrl,
-        ...plan.creative,
       });
       await save({});
     }
@@ -118,8 +107,12 @@ export async function runAdLaunch(launchId: string, tenantSlug: string): Promise
       steps.adId = await createMetaAd(conn, {
         accountId: account.external_account_id,
         adSetId: steps.adSetId,
-        creativeId: steps.creativeId,
         name: plan.adName,
+        pageId: input.pageId,
+        message: plan.creative.message,
+        imageUrl: input.imageUrl,
+        link: plan.creative.link,
+        callToAction: plan.creative.callToAction,
       });
       await save({});
     }
