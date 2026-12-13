@@ -617,33 +617,80 @@ export interface MetaAccountReadiness {
   /** What this login may do on the account: MANAGE, ADVERTISE, ANALYZE... */
   tasks: string[];
   canCreate: boolean;
+  /** Meta refused to show the account at all: this login can't manage it. */
+  permissionDenied: boolean;
   /** 1 = active. Anything else means Meta will refuse to run ads. */
   accountStatus: number | null;
   hasPaymentMethod: boolean | null;
+  /** Prepaid account whose balance is zero: Meta refuses new campaigns. */
+  prepaidEmpty: boolean;
   disableReason: number | null;
 }
 
 /** One cheap read that tells us whether a launch can work before we try. */
 export async function getMetaAccountReadiness(conn: ResolvedConnection, accountId: string): Promise<MetaAccountReadiness> {
-  const data = (await exec("METAADS_GET_OBJECT", conn, {
-    object_id: actId(accountId),
-    fields: "user_tasks,account_status,disable_reason,funding_source,funding_source_details",
-  })) as {
-    user_tasks?: string[];
-    account_status?: number | string;
-    disable_reason?: number | string;
-    funding_source?: string | null;
-    funding_source_details?: { id?: string } | null;
-  };
+  // Two reads: Meta only shows payment fields to people who can manage the
+  // account, so asking for them together with the role made the whole read
+  // fail with (#10) Permission Denied for view-only logins.
+  let data: { user_tasks?: string[]; account_status?: number | string; disable_reason?: number | string };
+  try {
+    data = (await exec("METAADS_GET_OBJECT", conn, {
+      object_id: actId(accountId),
+      fields: "user_tasks,account_status,disable_reason",
+    })) as typeof data;
+  } catch (err) {
+    if (isMetaPermissionDenied(err)) {
+      return { tasks: [], canCreate: false, permissionDenied: true, accountStatus: null, hasPaymentMethod: null, prepaidEmpty: false, disableReason: null };
+    }
+    throw err;
+  }
   const tasks = Array.isArray(data.user_tasks) ? data.user_tasks.map(String) : [];
-  const funding = data.funding_source ?? data.funding_source_details?.id ?? null;
+  let hasPaymentMethod: boolean | null = null;
+  let prepaidEmpty = false;
+  try {
+    const f = (await exec("METAADS_GET_OBJECT", conn, {
+      object_id: actId(accountId),
+      fields: "funding_source,funding_source_details",
+    })) as { funding_source?: string | null; funding_source_details?: FundingDetails | null };
+    if ("funding_source" in f || "funding_source_details" in f) {
+      hasPaymentMethod = Boolean(f.funding_source ?? f.funding_source_details?.id ?? null);
+      prepaidEmpty = isPrepaidEmpty(f.funding_source_details);
+    }
+  } catch {
+    hasPaymentMethod = null;
+  }
   return {
     tasks,
     canCreate: tasks.includes("MANAGE") || tasks.includes("ADVERTISE"),
+    permissionDenied: false,
     accountStatus: data.account_status != null ? Number(data.account_status) : null,
-    hasPaymentMethod: "funding_source" in data || "funding_source_details" in data ? Boolean(funding) : null,
+    hasPaymentMethod,
+    prepaidEmpty,
     disableReason: data.disable_reason != null ? Number(data.disable_reason) : null,
   };
+}
+
+interface FundingDetails {
+  id?: string;
+  type?: number;
+  display_string?: string;
+}
+
+/**
+ * Meta funding type 20 is a prepaid (stored) balance; its display string reads
+ * like "Available balance (NGN0.00)". Zero balance means Meta won't start ads.
+ */
+export function isPrepaidEmpty(d: FundingDetails | null | undefined): boolean {
+  if (!d || Number(d.type) !== 20 || !d.display_string) return false;
+  const m = d.display_string.match(/\(([A-Z]{3})\s*([\d.,]+)\)/);
+  if (!m) return false;
+  return Number(m[2].replace(/,/g, "")) === 0;
+}
+
+/** Meta's "(#10) Permission Denied" / OAuth code 10 or 200, as surfaced through Composio. */
+export function isMetaPermissionDenied(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /\(#(10|200)\)|permission denied/i.test(msg);
 }
 
 /** Name of a Facebook Page by id (for Pages found in past ads). */

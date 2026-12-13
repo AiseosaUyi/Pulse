@@ -371,7 +371,7 @@ export async function getLaunchReadinessAction(adAccountId: string): Promise<Res
     const r = await getMetaAccountReadiness(conn, account.external_account_id);
     const act = account.external_account_id.replace(/^act_/, "");
     const blockers: LaunchReadiness["blockers"] = [];
-    if (r.tasks.length > 0 && !r.canCreate) {
+    if (r.permissionDenied || (r.tasks.length > 0 && !r.canCreate)) {
       blockers.push({
         title: "Your Meta login can only view this ad account",
         fix: "In Meta Business settings, open Ad accounts, pick this account, then People. Give yourself Full control (or Manage campaigns). If you can't change it, ask whoever has full control there.",
@@ -383,6 +383,13 @@ export async function getLaunchReadinessAction(adAccountId: string): Promise<Res
         title: "Meta has this ad account on hold",
         fix: "Open Account quality in Meta to see why and request a review. Unpaid bills are the most common reason.",
         href: "https://www.facebook.com/business-support-home",
+      });
+    }
+    if (r.prepaidEmpty) {
+      blockers.push({
+        title: "This ad account's prepaid balance is 0",
+        fix: "It runs on a prepaid balance. Add funds in Meta Billing and payments (even a little covers a test), or add a card. Meta refuses new campaigns until there is money to spend.",
+        href: `https://business.facebook.com/billing_hub/payment_settings?asset_id=${act}`,
       });
     }
     if (r.hasPaymentMethod === false) {
