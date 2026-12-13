@@ -380,7 +380,7 @@ export function KpiTiles({
   const label = labelFor(resultKind);
   const salesBlind = resultKind === winResultKind(playbook.win.kind) && resultKind !== "conversation" && !hasPixel && kpis.results === 0;
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <Tile label="Spend" value={money(kpis.spend, currency)} delta={deltas.spend} goodWhen="none" help="What Meta charged for this period, in your account currency." />
       <Tile
         label={label.many.charAt(0).toUpperCase() + label.many.slice(1)}
@@ -388,26 +388,20 @@ export function KpiTiles({
         muted={salesBlind}
         delta={deltas.results}
         goodWhen="up"
-        help={`What your ads are set to get. ${mixed ? `Counted for campaigns aiming at ${label.many}. ` : ""}${playbook.win.plural.charAt(0).toUpperCase() + playbook.win.plural.slice(1)} from your site only show once the Meta pixel is connected.`}
+        help={`What your ads are set to get, and what each one cost. ${mixed ? `Counted for campaigns aiming at ${label.many}. ` : ""}${targetCost ? `Your target is ${money(targetCost, currency)} each. ` : "Set a target cost in Setup so Pulse can judge it. "}${playbook.win.plural.charAt(0).toUpperCase() + playbook.win.plural.slice(1)} from your site only show once the Meta pixel is connected.`}
         sub={
           salesBlind ? (
             <button onClick={() => openTab("setup", "tracking")} className="text-[11px] font-medium text-primary-500 hover:underline">
               Connect the pixel
             </button>
-          ) : undefined
-        }
-      />
-      <Tile
-        label={label.cost}
-        value={kpis.costPerResult != null ? money(kpis.costPerResult, currency) : kpis.spend > 0 ? "No results" : "Not yet"}
-        muted={kpis.costPerResult == null}
-        delta={deltas.costPerResult}
-        goodWhen="down"
-        help={targetCost ? `Lower is better. Your target is ${money(targetCost, currency)}.` : "Lower is better. Set your target in Setup so Pulse can judge it."}
-        sub={
-          kpis.costPerResult != null && targetCost ? (
-            <span className={`text-[11px] font-medium ${kpis.costPerResult <= targetCost ? "text-status-green" : "text-status-red"}`}>
-              {kpis.costPerResult <= targetCost ? "Under" : "Over"} your {money(targetCost, currency)} target
+          ) : kpis.costPerResult != null ? (
+            <span className="text-[11px] text-text-secondary">
+              {money(kpis.costPerResult, currency)} each
+              {targetCost ? (
+                <span className={`font-medium ${kpis.costPerResult <= targetCost ? "text-status-green" : "text-status-red"}`}>
+                  {" "}· {kpis.costPerResult <= targetCost ? "under" : "over"} target
+                </span>
+              ) : null}
             </span>
           ) : undefined
         }
