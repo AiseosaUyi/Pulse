@@ -163,44 +163,45 @@ async function tiktokToken(account: AccountRow): Promise<string> {
 
 // ─── Status ──────────────────────────────────────────────────────────
 
-export async function setAdObjectStatus(input: {
-  adAccountId: string;
-  level: Level;
-  externalId: string;
-  status: "active" | "paused";
-  source?: "user" | "insight";
-}): Promise<Result<{ status: "active" | "paused" }>> {
-  const g = await gate();
-  if (!g.success) return g;
-  const account = await loadAccount(g.tenantSlug, input.adAccountId);
-  if (!account) return { success: false, error: "Ad account not found" };
-  const target = await loadTarget(g.tenantSlug, account.id, input.level, input.externalId);
+type Gate = Extract<Awaited<ReturnType<typeof gate>>, { success: true }>;
+type Account = NonNullable<Awaited<ReturnType<typeof loadAccount>>>;
+
+/** Change one object's status on the platform, mirror it locally and log it. */
+async function applyStatus(
+  g: Gate,
+  account: Account,
+  level: Level,
+  externalId: string,
+  status: "active" | "paused",
+  source: "user" | "insight"
+): Promise<Result<{ status: "active" | "paused" }>> {
+  const target = await loadTarget(g.tenantSlug, account.id, level, externalId);
   if (!target) return { success: false, error: "That campaign is not on this account. Refresh and try again." };
 
   const base = {
     tenantSlug: g.tenantSlug,
     adAccountId: account.id,
-    level: input.level,
-    externalId: input.externalId,
+    level,
+    externalId,
     changeType: "status" as const,
     before: { status: target.status },
-    after: { status: input.status },
+    after: { status },
     userId: g.userId,
-    source: input.source ?? "user",
+    source,
   };
 
   try {
     if (account.platform === "meta") {
       const conn = await resolveConnectionById(account.connected_account_id ?? "");
       if (!conn) return { success: false, error: "The Meta connection is no longer active. Reconnect it in Settings." };
-      await setMetaObjectStatus(conn, input.externalId, input.status === "active" ? "ACTIVE" : "PAUSED");
+      await setMetaObjectStatus(conn, externalId, status === "active" ? "ACTIVE" : "PAUSED");
     } else {
       const token = await tiktokToken(account);
-      if (input.level === "campaign") {
-        if (input.status === "active") await resumeTikTokCampaign(token, account.external_account_id, input.externalId);
-        else await pauseTikTokCampaign(token, account.external_account_id, input.externalId);
-      } else if (input.level === "adset") {
-        await setTikTokAdGroupStatus(token, account.external_account_id, [input.externalId], input.status === "active" ? "ENABLE" : "DISABLE");
+      if (level === "campaign") {
+        if (status === "active") await resumeTikTokCampaign(token, account.external_account_id, externalId);
+        else await pauseTikTokCampaign(token, account.external_account_id, externalId);
+      } else if (level === "adset") {
+        await setTikTokAdGroupStatus(token, account.external_account_id, [externalId], status === "active" ? "ENABLE" : "DISABLE");
       } else {
         return { success: false, error: "Pausing single TikTok ads isn't supported yet. Pause the ad group instead." };
       }
@@ -213,11 +214,110 @@ export async function setAdObjectStatus(input: {
 
   await createAdminClient()
     .from(target.table)
-    .update({ status: input.status, effective_status: input.status === "active" ? "ACTIVE" : "PAUSED", updated_at: new Date().toISOString() })
+    .update({ status, effective_status: status === "active" ? "ACTIVE" : "PAUSED", updated_at: new Date().toISOString() })
     .eq("id", target.id);
   await logChange({ ...base, ok: true });
+  return { success: true, status };
+}
+
+export async function setAdObjectStatus(input: {
+  adAccountId: string;
+  level: Level;
+  externalId: string;
+  status: "active" | "paused";
+  source?: "user" | "insight";
+}): Promise<Result<{ status: "active" | "paused" }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, input.adAccountId);
+  if (!account) return { success: false, error: "Ad account not found" };
+  const res = await applyStatus(g, account, input.level, input.externalId, input.status, input.source ?? "user");
+  if (res.success) revalidatePath(PATH);
+  return res;
+}
+
+export interface PausedChild {
+  level: "adset" | "ad";
+  externalId: string;
+  name: string;
+}
+
+/** The paused ad sets of a campaign and the paused ads inside them: what has
+ * to be on too for the campaign to actually run. Deleted and archived ones
+ * are left out. TikTok ads are left out (they follow their ad group). */
+async function loadPausedChildren(tenantSlug: string, account: Account, campaignExternalId: string): Promise<PausedChild[]> {
+  const admin = createAdminClient();
+  const { data: campaign } = await admin
+    .from("ad_campaigns")
+    .select("id")
+    .eq("tenant_slug", tenantSlug)
+    .eq("ad_account_id", account.id)
+    .eq("external_id", campaignExternalId)
+    .maybeSingle();
+  if (!campaign) return [];
+  const { data: sets } = await admin
+    .from("ad_sets")
+    .select("id, external_id, name, status")
+    .eq("tenant_slug", tenantSlug)
+    .eq("ad_campaign_id", campaign.id);
+  const live = (sets ?? []).filter((s) => s.status !== "deleted" && s.status !== "archived");
+  const out: PausedChild[] = live
+    .filter((s) => s.status === "paused")
+    .map((s) => ({ level: "adset" as const, externalId: String(s.external_id), name: String(s.name ?? "Ad set") }));
+  if (account.platform === "meta" && live.length > 0) {
+    const { data: ads } = await admin
+      .from("ads")
+      .select("external_id, name, status")
+      .eq("tenant_slug", tenantSlug)
+      .in("ad_set_id", live.map((s) => s.id));
+    for (const ad of ads ?? []) {
+      if (ad.status === "paused") out.push({ level: "ad", externalId: String(ad.external_id), name: String(ad.name ?? "Ad") });
+    }
+  }
+  return out;
+}
+
+/** What else is off under a campaign, so the UI can offer to turn it on too. */
+export async function getPausedChildren(input: { adAccountId: string; externalId: string }): Promise<Result<{ children: PausedChild[] }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, input.adAccountId);
+  if (!account) return { success: false, error: "Ad account not found" };
+  return { success: true, children: await loadPausedChildren(g.tenantSlug, account, input.externalId) };
+}
+
+/**
+ * Turn on a campaign together with its paused ad sets and ads, so it
+ * actually delivers. Children go first and the campaign last, so nothing
+ * spends until everything that was asked for is on. Stops at the first
+ * refusal and reports what did get turned on.
+ */
+export async function turnOnCampaignWithChildren(input: {
+  adAccountId: string;
+  externalId: string;
+  source?: "user" | "insight";
+}): Promise<Result<{ turnedOn: number }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const account = await loadAccount(g.tenantSlug, input.adAccountId);
+  if (!account) return { success: false, error: "Ad account not found" };
+  const source = input.source ?? "user";
+  const children = await loadPausedChildren(g.tenantSlug, account, input.externalId);
+  // Ad sets before ads: an ad under a paused ad set cannot deliver anyway.
+  const ordered = [...children.filter((c) => c.level === "adset"), ...children.filter((c) => c.level === "ad")];
+  let turnedOn = 0;
+  for (const c of ordered) {
+    const r = await applyStatus(g, account, c.level, c.externalId, "active", source);
+    if (!r.success) {
+      revalidatePath(PATH);
+      return { success: false, error: `${c.name}: ${r.error} The campaign was left off.` };
+    }
+    turnedOn += 1;
+  }
+  const r = await applyStatus(g, account, "campaign", input.externalId, "active", source);
   revalidatePath(PATH);
-  return { success: true, status: input.status };
+  if (!r.success) return { success: false, error: r.error };
+  return { success: true, turnedOn: turnedOn + 1 };
 }
 
 // ─── Budget ──────────────────────────────────────────────────────────
