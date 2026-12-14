@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useMemo, useState, useTransitio
 import { useRouter } from "next/navigation";
 import { useDialogs } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toaster";
-import { changeCampaignBudget, setAdObjectStatus } from "@/lib/actions/ads-control";
+import { changeCampaignBudget, setAdObjectStatus, getPausedChildren, turnOnCampaignWithChildren } from "@/lib/actions/ads-control";
 import { stepBudget } from "@/lib/ads/control-guards";
 import { money, resultLabelFor, type ResultKind, type ResultLabel } from "@/lib/ads/metrics";
 import type { Playbook } from "@/lib/ads/playbook";
@@ -129,6 +129,57 @@ export function useAdControls() {
   const setStatus = useCallback(
     async (t: ControlTarget, status: "active" | "paused", opts: { source?: "user" | "insight"; skipConfirm?: boolean } = {}) => {
       if (!canEdit) return denied();
+
+      // A campaign only runs when an ad set and an ad under it are on too.
+      // Pulse launches all three paused, so offer to turn them on together.
+      if (t.level === "campaign" && status === "active") {
+        setBusyId(t.externalId);
+        const kids = await getPausedChildren({ adAccountId: t.adAccountId, externalId: t.externalId });
+        setBusyId(null);
+        const children = kids.success ? kids.children : [];
+        if (children.length > 0) {
+          const sets = children.filter((c) => c.level === "adset").length;
+          const ads = children.length - sets;
+          const parts = [sets ? `${sets} ad set${sets === 1 ? "" : "s"}` : "", ads ? `${ads} ad${ads === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+          const ok = await dialogs.confirm({
+            title: `Turn on "${t.name}"?`,
+            subtitle: `Its ${parts} ${children.length === 1 ? "is" : "are"} off too, so the campaign would not run on its own. Pulse turns ${children.length === 1 ? "it" : "them"} on with it.`,
+            body: (
+              <ul className="mt-1 space-y-0.5 text-xs text-text-secondary">
+                {children.slice(0, 6).map((c) => (
+                  <li key={c.externalId} className="truncate">
+                    {c.level === "adset" ? "Ad set" : "Ad"}: {c.name}
+                  </li>
+                ))}
+                {children.length > 6 && <li>and {children.length - 6} more</li>}
+              </ul>
+            ),
+            confirmLabel: `Turn on all ${children.length + 1}`,
+          });
+          if (!ok) return;
+          setBusyId(t.externalId);
+          start(async () => {
+            const res = await turnOnCampaignWithChildren({ adAccountId: t.adAccountId, externalId: t.externalId, source: opts.source });
+            setBusyId(null);
+            if (!res.success) {
+              toast.error("Couldn't turn it all on", res.error);
+              router.refresh();
+              return;
+            }
+            toast.success("Turned on", `${t.name} and its ${parts}. Meta may review new ads first.`, {
+              label: "Undo",
+              onClick: () => {
+                void setAdObjectStatus({ adAccountId: t.adAccountId, level: "campaign", externalId: t.externalId, status: "paused" }).then(
+                  (r) => (r.success ? router.refresh() : toast.error("Couldn't undo", r.error))
+                );
+              },
+            });
+            router.refresh();
+          });
+          return;
+        }
+      }
+
       if (!opts.skipConfirm) {
         const ok = await dialogs.confirm({
           title: status === "paused" ? `Pause "${t.name}"?` : `Turn on "${t.name}"?`,
