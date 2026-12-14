@@ -130,6 +130,8 @@ export interface TrendLike {
   hashtag?: string | null;
   publishedAt?: Date | string | null;
   capturedAt?: Date | string | null;
+  /** Skip the keyword check: the AI already judged this one a fit (daily Google Trends). */
+  fitJudged?: boolean;
 }
 
 /** Best post date: explicit, else decoded from the URL, else captured date. */
@@ -164,7 +166,7 @@ export function filterTrends<T extends TrendLike>(
       rejected.push({ item, reason: "duplicate" });
       continue;
     }
-    if (!matchesKeywords(`${item.title ?? ""} ${item.summary ?? ""} ${item.hashtag ?? ""}`, keywords)) {
+    if (!item.fitJudged && !matchesKeywords(`${item.title ?? ""} ${item.summary ?? ""} ${item.hashtag ?? ""}`, keywords)) {
       rejected.push({ item, reason: "off_topic" });
       continue;
     }

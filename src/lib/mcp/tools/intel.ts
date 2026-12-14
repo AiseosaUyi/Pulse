@@ -16,8 +16,8 @@ import {
 } from "@/lib/services/intel-writes";
 
 const CONTENT_TYPES = ["reel", "post", "story", "blog", "video", "thread"] as const;
-const TREND_PLATFORMS = ["instagram", "tiktok", "twitter"] as const;
-const TREND_SOURCES = ["creative_center", "hashtag_scout", "manual"] as const;
+const TREND_PLATFORMS = ["instagram", "tiktok", "twitter", "web"] as const;
+const TREND_SOURCES = ["creative_center", "hashtag_scout", "manual", "google_trends"] as const;
 
 export function registerIntelTools(server: McpServer) {
   server.registerTool(

@@ -106,6 +106,17 @@ describe("filterTrends", () => {
     ]);
   });
 
+  it("keeps an AI-judged trend that names none of the keywords", () => {
+    const { kept } = filterTrends(
+      [
+        { url: "https://news.example/a", title: "is whatsapp down", publishedAt: new Date(daysAgo(1)), fitJudged: true },
+        { url: "https://news.example/b", title: "is whatsapp down", publishedAt: new Date(daysAgo(1)) },
+      ],
+      { now: NOW, keywords: ["drinks"] }
+    );
+    expect(kept.map((k) => k.url)).toEqual(["https://news.example/a"]);
+  });
+
   it("treats already-stored canonical urls as duplicates", () => {
     const { kept, rejected } = filterTrends(
       [{ url: "https://example.com/beer?ref=1", title: "Beer", publishedAt: new Date(daysAgo(1)) }],
