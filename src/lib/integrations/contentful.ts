@@ -22,18 +22,12 @@ import "server-only";
 import { createClient, type Environment } from "contentful-management";
 import { getIntegrationSecrets } from "@/lib/services/integrations";
 
-// Pulse is multi-tenant. Contentful credentials resolve PER TENANT from the
-// `contentful` integration (tenant_integrations), falling back to the global
-// env vars so Gruve keeps working unchanged while Sippy/others connect their
-// own space. Content-type ids + locale are part of the per-tenant config.
-const ENV_SPACE = process.env.CONTENTFUL_SPACE_ID;
-const ENV_CMA_TOKEN = process.env.CONTENTFUL_CMA_TOKEN;
-const ENV_ENV_ID = process.env.CONTENTFUL_ENVIRONMENT ?? "master";
-// Test/staging Contentful environment (e.g. Gruve's `Production` env, which the
-// gamma site reads). Used when publishing with target 'test' so a single Pulse
-// deployment can publish to either environment without redeploying.
-const ENV_TEST_ENV_ID = process.env.CONTENTFUL_TEST_ENVIRONMENT ?? "Production";
-const ENV_LOCALE = process.env.CONTENTFUL_DEFAULT_LOCALE ?? "en-US";
+// Pulse is multi-tenant. Contentful credentials resolve ONLY from the
+// tenant's own `contentful` integration (tenant_integrations). There is no
+// shared env-var fallback: a workspace without its own connection gets a
+// clear "connect Contentful" error instead of silently borrowing a shared
+// token (a dead shared token broke Gruve publishing unnoticed for two months).
+// The CONTENTFUL_* env vars are still read by the one-off scripts/ tooling.
 const DEFAULT_BLOG_CT = "gruveBlog";
 const DEFAULT_LANDING_CT = "seoLandingPage";
 
@@ -62,24 +56,10 @@ export interface ContentfulConfig {
   fieldAliases?: Record<string, string | null>;
 }
 
-function envContentfulConfig(target: PublishTarget): ContentfulConfig | null {
-  if (!ENV_SPACE || !ENV_CMA_TOKEN) return null;
-  const liveEnv = ENV_ENV_ID;
-  const testEnv = process.env.CONTENTFUL_TEST_ENVIRONMENT ?? liveEnv;
-  return {
-    spaceId: ENV_SPACE,
-    cmaToken: ENV_CMA_TOKEN,
-    envId: target === "test" ? testEnv : liveEnv,
-    locale: ENV_LOCALE,
-    blogContentType: DEFAULT_BLOG_CT,
-    landingContentType: DEFAULT_LANDING_CT,
-  };
-}
-
 /**
- * Resolve a tenant's Contentful config: per-tenant integration first
- * (provider 'contentful'), env vars as fallback. Returns null when neither
- * is configured.
+ * Resolve a tenant's Contentful config from its own integration
+ * (provider 'contentful'). Returns null when the workspace has not
+ * connected Contentful.
  *
  * `target` selects the environment: "live" → production env (master), "test" →
  * staging env (Production). The CMA token and space are the same for both — only
@@ -95,8 +75,6 @@ export async function resolveContentfulConfig(
     const liveEnv = String(creds.config.environment ?? "master");
     const testEnv = creds.config.test_environment
       ? String(creds.config.test_environment)
-      : tenantSlug === "gruve" && process.env.CONTENTFUL_TEST_ENVIRONMENT
-      ? process.env.CONTENTFUL_TEST_ENVIRONMENT
       : liveEnv;
     const rawAliases = creds.config.field_aliases;
     const fieldAliases: Record<string, string | null> | undefined =
@@ -115,10 +93,10 @@ export async function resolveContentfulConfig(
       fieldAliases,
     };
   }
-  return envContentfulConfig(target);
+  return null;
 }
 
-/** True if Contentful is usable for this tenant (per-tenant or env fallback). */
+/** True if this tenant has connected its own Contentful space. */
 export async function isContentfulConfigured(
   tenantSlug: string
 ): Promise<boolean> {
@@ -142,26 +120,63 @@ export async function testContentfulConnection(opts: {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Connection failed",
+      error:
+        describeContentfulAuthError(err) ??
+        (err instanceof Error ? err.message : "Connection failed"),
     };
   }
+}
+
+function tokenFingerprint(token: string): string {
+  // Not a secret-safe hash, just a cache discriminator that keeps the raw
+  // token out of the map key.
+  let h = 0;
+  for (let i = 0; i < token.length; i++) h = (h * 31 + token.charCodeAt(i)) | 0;
+  return `${token.length}.${h >>> 0}`;
+}
+
+/**
+ * Contentful returns 401 (token revoked/expired/unknown) or 403 (token lacks
+ * access to the space) as a JSON blob in Error.message. Turn those into one
+ * plain sentence the owner can act on; null for any other error.
+ */
+export function describeContentfulAuthError(err: unknown): string | null {
+  let status: number | undefined;
+  if (typeof err === "object" && err !== null && "status" in err) {
+    const s = (err as { status?: unknown }).status;
+    if (typeof s === "number") status = s;
+  }
+  if (status === undefined) {
+    const msg = err instanceof Error ? err.message : String(err ?? "");
+    const m = msg.match(/"status":\s*(\d{3})/);
+    if (m) status = Number(m[1]);
+  }
+  if (status === 401) {
+    return "Contentful rejected this workspace's access token (401: revoked, expired or wrong). Create a new CMA token in Contentful and reconnect it in Settings, Integrations.";
+  }
+  if (status === 403) {
+    return "Contentful's access token has no permission for this space (403). Use a token from an account with access to the space and reconnect it in Settings, Integrations.";
+  }
+  return null;
 }
 
 export class ContentfulNotConfiguredError extends Error {
   constructor() {
     super(
-      "Contentful is not configured — connect a Contentful integration for this workspace or set CONTENTFUL_SPACE_ID + CONTENTFUL_CMA_TOKEN."
+      "Contentful is not connected for this workspace. Connect it in Settings, Integrations."
     );
     this.name = "ContentfulNotConfiguredError";
   }
 }
 
-// One cached Environment per (space:env) so multiple tenants don't share a
-// client. Keyed by space+env; the token is captured in the client closure.
+// One cached Environment per (space:env:token) so multiple tenants don't
+// share a client. The token is part of the key so a reconnected (rotated)
+// token takes effect immediately instead of a warm instance reusing the
+// client built with the old one.
 const envCache = new Map<string, Promise<Environment>>();
 
 function getEnv(cfg: ContentfulConfig): Promise<Environment> {
-  const key = `${cfg.spaceId}:${cfg.envId}`;
+  const key = `${cfg.spaceId}:${cfg.envId}:${tokenFingerprint(cfg.cmaToken)}`;
   let p = envCache.get(key);
   if (!p) {
     p = (async () => {

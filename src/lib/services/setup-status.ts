@@ -207,6 +207,26 @@ const CHECK_DEFINITIONS: CheckDefinition[] = [
       ),
   },
   {
+    // Alert, not a setup step: only shown while the workspace's own
+    // Contentful connection is in error (the publish runner sets it on a
+    // 401/403; reconnecting or a passing test clears it). Workspaces that
+    // never connected Contentful see nothing.
+    key: "contentful_auth",
+    label: "Contentful rejected your access token",
+    hint: "Create a new CMA token in Contentful (Settings, API keys, CMA tokens) and reconnect it in Settings, Integrations.",
+    unblocks: "Publishing blog posts and landing pages to your website.",
+    priority: "P0",
+    kind: "key",
+    href: "/settings/integrations",
+    hideWhenDone: true,
+    detect: async (ctx) =>
+      !(await rowExists(ctx.admin, "tenant_integrations", {
+        tenant_slug: ctx.tenantSlug,
+        provider: "contentful",
+        status: "error",
+      })),
+  },
+  {
     key: "storefront_token",
     label: "Create storefront API token",
     hint: "Create one via Settings → Integrations.",

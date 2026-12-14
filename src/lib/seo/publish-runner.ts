@@ -29,6 +29,7 @@ import {
   publishGruveBlogEntry,
   uploadGruveAsset,
   resolveContentfulConfig,
+  describeContentfulAuthError,
   type GruveBlogDraft,
   type GruveBlogAssets,
   type PublishTarget,
@@ -140,7 +141,7 @@ export async function runPublish(args: {
   let version: number = post.version;
 
   // Resolve this tenant's Contentful config for the requested target
-  // (per-tenant integration, env fallback). Fail fast if neither is set —
+  // (the workspace's own integration). Fail fast if it is not connected:
   // nothing downstream can publish.
   const cfg = await resolveContentfulConfig(post.tenant_slug, target);
   if (!cfg) {
@@ -150,7 +151,7 @@ export async function runPublish(args: {
       resumedFrom: null,
       failedStep: "load_post",
       error:
-        "Contentful is not configured for this workspace (connect a Contentful integration or set the env credentials).",
+        "Contentful is not connected for this workspace. Connect it in Settings, Integrations.",
     };
   }
 
@@ -283,7 +284,19 @@ export async function runPublish(args: {
       });
       return payload;
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const authMessage = describeContentfulAuthError(err);
+      const message =
+        authMessage ?? (err instanceof Error ? err.message : String(err));
+      if (authMessage) {
+        // Surface the dead token where the owner looks: the Contentful
+        // connection shows "Error" in Settings and Needs You lists it.
+        // Reconnecting (or a passing test) sets it back to connected.
+        await supabase
+          .from("tenant_integrations")
+          .update({ status: "error", last_error: authMessage })
+          .eq("tenant_slug", post.tenant_slug)
+          .eq("provider", "contentful");
+      }
       await supabase.from("seo_publish_run_steps").insert({
         run_id: runId,
         step,
@@ -487,7 +500,7 @@ export async function runPublish(args: {
       if (!t.ok) throw new Error(`mark_published transition: ${t.error}`);
       await supabase
         .from("blog_posts")
-        .update({ published_at: new Date().toISOString() })
+        .update({ published_at: new Date().toISOString(), last_error: null })
         .eq("id", post.id);
       return { version: t.version };
     });

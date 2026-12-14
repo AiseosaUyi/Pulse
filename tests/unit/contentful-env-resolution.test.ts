@@ -26,7 +26,7 @@ vi.mock("@/lib/services/integrations", () => ({
   }),
 }));
 
-const { resolveContentfulConfig } = await import(
+const { resolveContentfulConfig, describeContentfulAuthError } = await import(
   "@/lib/integrations/contentful"
 );
 
@@ -43,5 +43,39 @@ describe("resolveContentfulConfig environment resolution", () => {
     expect(config).not.toBeNull();
     expect(config?.spaceId).toBe("space-staging");
     expect(config?.envId).toBe("staging-env");
+  });
+
+  it("returns null for a workspace with no Contentful connection, even when CONTENTFUL_* env vars are set", async () => {
+    process.env.CONTENTFUL_SPACE_ID = "shared-space";
+    process.env.CONTENTFUL_CMA_TOKEN = "CFPAT-shared";
+    try {
+      expect(await resolveContentfulConfig("unconnected-tenant", "live")).toBeNull();
+      expect(await resolveContentfulConfig("unconnected-tenant", "test")).toBeNull();
+    } finally {
+      delete process.env.CONTENTFUL_SPACE_ID;
+      delete process.env.CONTENTFUL_CMA_TOKEN;
+    }
+  });
+});
+
+describe("describeContentfulAuthError", () => {
+  const blob = (status: number) =>
+    new Error(JSON.stringify({ status, message: "x" }, null, 2));
+
+  it("maps a 401 JSON-blob error to a reconnect message", () => {
+    expect(describeContentfulAuthError(blob(401))).toMatch(/401.*reconnect/i);
+  });
+
+  it("maps a 403 to a permission message", () => {
+    expect(describeContentfulAuthError(blob(403))).toMatch(/403/);
+  });
+
+  it("reads a numeric status property", () => {
+    expect(describeContentfulAuthError({ status: 401 })).toMatch(/401/);
+  });
+
+  it("returns null for other errors", () => {
+    expect(describeContentfulAuthError(blob(422))).toBeNull();
+    expect(describeContentfulAuthError(new Error("network down"))).toBeNull();
   });
 });
