@@ -133,3 +133,19 @@ describe("filterTrends", () => {
     expect(isFresh(new Date(daysAgo(15)), NOW)).toBe(false);
   });
 });
+
+describe("applyTrendQuality (Google Trends fit)", () => {
+  it("keeps only high-fit Google Trends rows and leaves other sources alone", async () => {
+    const { applyTrendQuality } = await import("@/lib/services/trends");
+    const now = new Date();
+    const base = { published_at: now.toISOString(), captured_at: now.toISOString(), hashtag: null, summary: null };
+    const rows = [
+      { ...base, id: "a", source: "google_trends", applicability: "high", title: "detty december", external_url: "https://n.example/a", canonical_url: null },
+      { ...base, id: "b", source: "google_trends", applicability: "medium", title: "travel visa", external_url: "https://n.example/b", canonical_url: null },
+      { ...base, id: "c", source: "manual", applicability: "medium", title: "cocktail clip", external_url: "https://n.example/c", canonical_url: null },
+    ];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const kept = applyTrendQuality(rows as any, [], now);
+    expect(kept.map((r) => r.id)).toEqual(["a", "c"]);
+  });
+});

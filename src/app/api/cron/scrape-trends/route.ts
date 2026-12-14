@@ -1,8 +1,8 @@
 // Daily trends, free: what each tenant's country is searching for today,
 // from Google Trends' public daily feed (one request per country, no key).
 // The AI judges each search against the tenant's brand voice and topics, and
-// only trends it rates high or medium fit are stored, so the Trends tab shows
-// a few useful angles instead of everything Nigeria googled.
+// only trends it rates a high fit are stored, so the Trends tab shows a few
+// strong angles (some days none) instead of everything Nigeria googled.
 //
 // Per tenant: settings.trends.enabled = false switches it off;
 // settings.scout_config.country and .topics tune it (see lib/trends/config).
@@ -125,7 +125,7 @@ export async function POST(req: Request) {
           summary.errors.push({ scope: `ai:${tenant.slug}`, message: String(a.reason) });
           continue;
         }
-        if (a.value.applicability !== "high" && a.value.applicability !== "medium") {
+        if (a.value.applicability !== "high") {
           summary.skippedPoorFit += 1;
           continue;
         }

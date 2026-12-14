@@ -73,8 +73,11 @@ async function tenantTrendKeywords(client: SupabaseClient, tenantSlug: string): 
  * wins), and matching the tenant's settings.trends.mustMatchAny when set.
  * Google Trends rows skip the keyword check: the AI judged their fit. */
 export function applyTrendQuality(rows: Row[], keywords: string[], now: Date = new Date()): Row[] {
+  // Google Trends rows must be a high fit. Rows stored before that rule
+  // (high or medium) are hidden too, so the tab matches what is stored now.
+  const fit = rows.filter((r) => r.source !== "google_trends" || r.applicability === "high");
   return filterTrends(
-    rows.map((r) => ({
+    fit.map((r) => ({
       row: r,
       url: r.canonical_url ?? r.external_url,
       title: r.title,
@@ -83,7 +86,7 @@ export function applyTrendQuality(rows: Row[], keywords: string[], now: Date = n
       publishedAt: r.published_at ?? null,
       capturedAt: r.captured_at,
       // Daily Google searches rarely name the brand's words; the AI rated
-      // each one high or medium fit before it was stored, so keep it.
+      // each one a high fit before it was stored, so keep it.
       fitJudged: r.source === "google_trends",
     })),
     { now, keywords }
