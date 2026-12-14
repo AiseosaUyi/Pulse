@@ -48,7 +48,9 @@ export function StatusLine({
     .pop();
   const stale = !synced || now.getTime() - new Date(synced).getTime() > STALE_HOURS * 3600000;
   const rulesOn = rules.filter((r) => r.enabled).length;
-  const ads = campaigns.flatMap((c) => c.adSets.flatMap((s) => s.ads));
+  // Only campaigns that are on or newly launched: an old paused campaign's
+  // rejected ad needs nothing from anyone.
+  const ads = campaigns.filter((c) => c.status === "active" || !!c.launchedAt).flatMap((c) => c.adSets.flatMap((s) => s.ads));
   const inReview = ads.filter((a) => reviewState(a.effectiveStatus) === "review").length;
   const rejected = ads.filter((a) => reviewState(a.effectiveStatus) === "rejected").length;
 
@@ -72,7 +74,10 @@ export function StatusLine({
         </span>
       ) : failing.length > 0 ? (
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
-          The last sync failed{synced ? `, numbers are from ${ago(synced, now)}` : ""}. <RetrySync />
+          {failing.length === 1
+            ? `${failing[0].accountName ?? "One ad account"} didn't sync${failing[0].lastInsightsSyncedAt ? `, its numbers are from ${ago(failing[0].lastInsightsSyncedAt, now)}` : ""}.`
+            : `${failing.length} ad accounts didn't sync.`}{" "}
+          Meta often has short outages. <RetrySync />
         </span>
       ) : synced ? (
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
