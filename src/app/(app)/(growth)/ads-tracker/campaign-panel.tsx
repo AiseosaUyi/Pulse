@@ -176,7 +176,9 @@ export function CampaignPanel({
               {stat(label.many.charAt(0).toUpperCase() + label.many.slice(1), count(c.cur.results))}
               {stat("Cost each", c.cur.costPerResult != null ? money(c.cur.costPerResult, currency) : "-")}
               {stat("Click rate", c.cur.linkCtr != null ? pct(c.cur.linkCtr, 2) : "-")}
-              {stat("Site visits", count(c.cur.landingPageViews))}
+              {c.resultKind === "landing_page_view"
+                ? stat("Link clicks", c.cur.linkClicks != null ? count(c.cur.linkClicks) : "-")
+                : stat("Site visits", count(c.cur.landingPageViews))}
               {stat("Cost per click", c.cur.cpc != null ? money(c.cur.cpc, currency) : "-")}
             </dl>
           </section>

@@ -371,7 +371,7 @@ function Tile({
           <span className="sr-only">{help}</span>
           <span
             role="tooltip"
-            className="pointer-events-none absolute left-1/2 top-5 z-20 w-56 -translate-x-1/2 rounded-lg border border-border bg-card p-2.5 text-xs leading-snug text-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
+            className="pointer-events-none absolute left-1/2 top-5 z-20 hidden w-56 max-w-[70vw] -translate-x-1/2 rounded-lg border border-border bg-card p-2.5 text-xs leading-snug text-foreground shadow-lg group-hover:block"
           >
             {help}
           </span>

@@ -21,7 +21,7 @@ export function AdsNav({ setupLeft }: { setupLeft: number }) {
     { href: "/ads-tracker/tools", label: "Tools" },
   ];
   return (
-    <nav aria-label="Ads pages" className="flex items-center gap-1 overflow-x-auto border-b border-border/50">
+    <nav aria-label="Ads pages" className="flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-border/50 [scrollbar-width:none]">
       {items.map((it) => {
         const on = pathname === it.href;
         return (
