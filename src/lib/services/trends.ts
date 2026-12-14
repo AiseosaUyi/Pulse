@@ -70,7 +70,8 @@ async function tenantTrendKeywords(client: SupabaseClient, tenantSlug: string): 
 }
 
 /** Fresh (post at most 14 days old), one per canonical URL (newest capture
- * wins), and matching the tenant's settings.trends.mustMatchAny when set. */
+ * wins), and matching the tenant's settings.trends.mustMatchAny when set.
+ * Google Trends rows skip the keyword check: the AI judged their fit. */
 export function applyTrendQuality(rows: Row[], keywords: string[], now: Date = new Date()): Row[] {
   return filterTrends(
     rows.map((r) => ({
@@ -81,6 +82,9 @@ export function applyTrendQuality(rows: Row[], keywords: string[], now: Date = n
       hashtag: r.hashtag,
       publishedAt: r.published_at ?? null,
       capturedAt: r.captured_at,
+      // Daily Google searches rarely name the brand's words; the AI rated
+      // each one high or medium fit before it was stored, so keep it.
+      fitJudged: r.source === "google_trends",
     })),
     { now, keywords }
   ).kept.map((k) => k.row);

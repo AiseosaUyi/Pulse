@@ -8,8 +8,8 @@ import type { TrendPlatform, TrendSource } from "@/lib/types/trends";
 export const dynamic = "force-dynamic";
 
 const METHODS = "GET, POST";
-const PLATFORMS: readonly TrendPlatform[] = ["instagram", "tiktok", "twitter"];
-const SOURCES: readonly TrendSource[] = ["creative_center", "hashtag_scout", "manual"];
+const PLATFORMS: readonly TrendPlatform[] = ["instagram", "tiktok", "twitter", "web"];
+const SOURCES: readonly TrendSource[] = ["creative_center", "hashtag_scout", "manual", "google_trends"];
 
 function isTrendPlatform(v: string): v is TrendPlatform {
   return (PLATFORMS as readonly string[]).includes(v);
