@@ -294,7 +294,7 @@ export async function publishProgrammaticPage(
     return {
       success: false,
       error:
-        "Contentful isn't configured for this workspace — connect a Contentful integration (or set the env credentials) and provision the seoLandingPage content type.",
+        "Contentful is not connected for this workspace. Connect it in Settings, Integrations, and provision the seoLandingPage content type.",
     };
   }
 

@@ -117,7 +117,7 @@ export async function publishBlogToGruve(
     return {
       success: false,
       error:
-        "Contentful isn't configured for this workspace. Connect a Contentful integration (or set the env credentials) before publishing.",
+        "Contentful is not connected for this workspace. Connect it in Settings, Integrations, before publishing.",
     };
   }
 
