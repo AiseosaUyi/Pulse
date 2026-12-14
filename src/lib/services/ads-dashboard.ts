@@ -73,6 +73,8 @@ export interface CampaignRow {
   resultKind: ResultKind;
   utmCampaign: string | null;
   utmConfirmed: boolean;
+  /** When Pulse launched this campaign, if it did so in the last 14 days. */
+  launchedAt: string | null;
   cur: Metrics;
   prev: Metrics;
   deltas: Deltas;
@@ -236,7 +238,7 @@ export async function getAdsDashboard(
   const since90 = new Date(now.getTime() - 90 * 86400000).toISOString();
   const monthKey = currentMonthKey(now, timeZone);
 
-  const [campaignsRes, adSetsRes, adsRes, insightRows, alerts, rules, monthly, ordersRes, changesRes] = await Promise.all([
+  const [campaignsRes, adSetsRes, adsRes, insightRows, alerts, rules, monthly, ordersRes, changesRes, launchesRes] = await Promise.all([
     accountIds.length
       ? admin
           .from("ad_campaigns")
@@ -260,7 +262,21 @@ export async function getAdsDashboard(
       .eq("tenant_slug", tenantSlug)
       .order("created_at", { ascending: false })
       .limit(20),
+    admin
+      .from("ad_launches")
+      .select("steps, created_at")
+      .eq("tenant_slug", tenantSlug)
+      .eq("status", "created")
+      .gte("created_at", new Date(now.getTime() - 14 * 86400000).toISOString())
+      .limit(50),
   ]);
+  // Campaign ids Pulse launched in the last 14 days, so new paused launches
+  // stay visible in the list instead of hiding behind "no spend".
+  const launchedAt = new Map<string, string>();
+  for (const l of launchesRes.data ?? []) {
+    const id = (l.steps as { campaignId?: string } | null)?.campaignId;
+    if (id && !launchedAt.has(id)) launchedAt.set(id, l.created_at as string);
+  }
 
   const outbound = (settings.outbound_filters ?? settings.outboundFilters) as { geoScope?: unknown } | undefined;
   const profile = parseAdsProfile(settings.ads, citiesFromGeoScope(outbound?.geoScope));
@@ -329,6 +345,7 @@ export async function getAdsDashboard(
       resultKind: kind,
       utmCampaign: (c.utm_campaign_override as string | null) ?? null,
       utmConfirmed: !!c.utm_mapping_confirmed,
+      launchedAt: launchedAt.get(ext) ?? null,
       cur: curM,
       prev: prevM,
       deltas: compare(curM, prevM),

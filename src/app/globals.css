@@ -346,6 +346,17 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
+/* People who ask their system for less motion get panels and popovers
+   that appear without sliding or scaling, and still skeletons. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-in-right,
+  .animate-fade-scale-in,
+  .animate-popover-in,
+  .animate-skeleton {
+    animation: none;
+  }
+}
+
 /* Warm-orange loader (branded) */
 @keyframes pulse-glow {
   0%   { box-shadow: 0 0 0 0     #ffb367; opacity: 1; }

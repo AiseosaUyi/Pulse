@@ -4,8 +4,8 @@
 // wizard, and the pause / budget controls used by both "Today's moves" and
 // the campaigns table, so a change made in one place behaves the same in both.
 
-import { createContext, useCallback, useContext, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useDialogs } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toaster";
 import { changeCampaignBudget, setAdObjectStatus, getPausedChildren, turnOnCampaignWithChildren } from "@/lib/actions/ads-control";
@@ -14,6 +14,12 @@ import { money, resultLabelFor, type ResultKind, type ResultLabel } from "@/lib/
 import type { Playbook } from "@/lib/ads/playbook";
 
 export type AdsTab = "creatives" | "guardrails" | "critic" | "competitors" | "setup";
+
+/** Which Ads page a tab lives on. Setup and guardrails are settings; the rest are tools. */
+export type AdsRoute = "overview" | "setup" | "tools";
+export function routeForTab(t: AdsTab): Exclude<AdsRoute, "overview"> {
+  return t === "setup" || t === "guardrails" ? "setup" : "tools";
+}
 
 export interface WizardPrefill {
   primaryText?: string;
@@ -56,25 +62,60 @@ export function AdsUiProvider({
   currency,
   playbook,
   initialTab = "creatives",
+  initialFocus = null,
+  route = "overview",
   children,
 }: {
   canEdit: boolean;
   currency: string;
   playbook: Playbook;
   initialTab?: AdsTab;
+  initialFocus?: string | null;
+  /** The page this provider sits on. "all" keeps every tab on one page (no ad account yet). */
+  route?: AdsRoute | "all";
   children: React.ReactNode;
 }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const pathname = usePathname();
   const [tab, setTab] = useState<AdsTab>(initialTab);
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(initialFocus);
   const [wizard, setWizard] = useState<WizardPrefill | null>(null);
   const [critic, setCritic] = useState<CriticPrefill | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const openTab = useCallback((t: AdsTab, f?: string) => {
-    setTab(t);
-    setFocus(f ?? null);
-    requestAnimationFrame(() => document.getElementById("ads-more")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }, []);
+  // A highlighted step fades after a few seconds instead of staying ringed.
+  useEffect(() => {
+    if (!focus) return;
+    const id = window.setTimeout(() => setFocus(null), 3000);
+    return () => window.clearTimeout(id);
+  }, [focus]);
+
+  const openTab = useCallback(
+    (t: AdsTab, f?: string) => {
+      const page = routeForTab(t);
+      if (route !== "all" && route !== page) {
+        // The tab lives on another Ads page: go there, keeping account and period.
+        const next = new URLSearchParams();
+        for (const k of ["account", "period"]) {
+          const v = params.get(k);
+          if (v) next.set(k, v);
+        }
+        next.set("tab", t);
+        if (f) next.set("focus", f);
+        router.push(`/ads-tracker/${page}?${next.toString()}`);
+        return;
+      }
+      setTab(t);
+      setFocus(f ?? null);
+      const qs = new URLSearchParams(params.toString());
+      qs.set("tab", t);
+      qs.delete("focus");
+      if (route !== "all") router.replace(`${pathname}?${qs.toString()}`, { scroll: false });
+      requestAnimationFrame(() => document.getElementById("ads-more")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    },
+    [route, params, pathname, router]
+  );
 
   const value = useMemo<Ctx>(
     () => ({

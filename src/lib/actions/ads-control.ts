@@ -42,6 +42,10 @@ import { pageRoleFix } from "@/lib/ads/launch-errors";
 import { countryName } from "@/lib/ads/market";
 import { playbookFromPreset, playbookSchema, PRESETS, type Playbook, type PresetId } from "@/lib/ads/playbook";
 import { playbookFromSettings } from "@/lib/services/ads-playbook";
+import { listAdAccountsForTenant, markAdAccountSynced, markAdAccountSyncError } from "@/lib/services/ad-accounts";
+import { syncAccountInsights } from "@/lib/services/ads-insights-sync";
+import { resolveInsightsWindow } from "@/lib/ads/insights-window";
+import { isProviderBlockedToday, noteProviderError } from "@/lib/providers/provider-blocks";
 
 type Result<T = object> = ({ success: true } & T) | { success: false; error: string };
 type Level = "campaign" | "adset" | "ad";
@@ -773,4 +777,56 @@ export async function getAdsSummaryAction(input: { period: string; accountId: st
   } catch {
     return { success: false, error: "The coach is busy. Your numbers and moves below are still up to date." };
   }
+}
+
+// ─── Retry sync ──────────────────────────────────────────────────────
+
+const RETRY_GAP_MS = 15 * 60 * 1000;
+
+/**
+ * "Retry" on the Ads status line: pull the last few days of numbers now for
+ * this workspace's accounts that failed or went stale. At most once per 15
+ * minutes per account, and never while Composio is blocked for the day,
+ * because each Meta sync spends calls from the shared monthly allowance.
+ */
+export async function retryAdSyncAction(): Promise<Result<{ synced: number; failed: number; skipped: number }>> {
+  const g = await gate();
+  if (!g.success) return g;
+  const admin = createAdminClient();
+  const accounts = (await listAdAccountsForTenant(g.tenantSlug)).filter((a) => a.status === "active");
+  const window = resolveInsightsWindow({}, new Date());
+  if (!window.ok) return { success: false, error: window.error };
+  const composioBlocked = await isProviderBlockedToday(admin, "composio");
+  // updated_at doubles as "last attempt": stamped below before each retry.
+  const { data: stamps } = await admin.from("ad_accounts").select("id, updated_at").eq("tenant_slug", g.tenantSlug);
+  const lastTry = new Map((stamps ?? []).map((r) => [r.id as string, new Date(r.updated_at as string).getTime()]));
+
+  let synced = 0;
+  let failed = 0;
+  let skipped = 0;
+  let lastError: string | null = null;
+  for (const acc of accounts) {
+    const last = Math.max(acc.lastInsightsSyncedAt ? new Date(acc.lastInsightsSyncedAt).getTime() : 0, lastTry.get(acc.id) ?? 0);
+    if (Date.now() - last < RETRY_GAP_MS || (acc.platform === "meta" && composioBlocked)) {
+      skipped++;
+      continue;
+    }
+    await admin.from("ad_accounts").update({ updated_at: new Date().toISOString() }).eq("id", acc.id);
+    try {
+      await syncAccountInsights(acc, window.chunks);
+      await markAdAccountSynced(acc.id, "insights");
+      synced++;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (acc.platform === "meta") await noteProviderError(admin, "composio", msg);
+      await markAdAccountSyncError(acc.id, msg);
+      lastError = msg;
+      failed++;
+    }
+  }
+  revalidatePath(PATH);
+  if (failed > 0 && synced === 0) return { success: false, error: platformError(new Error(lastError ?? "Sync failed")) };
+  if (synced === 0 && composioBlocked) return { success: false, error: "Meta syncing is paused for today because the monthly call allowance ran out. It resumes tomorrow." };
+  if (synced === 0 && failed === 0) return { success: false, error: "It was tried in the last 15 minutes. Give it a few minutes and try again." };
+  return { success: true, synced, failed, skipped };
 }

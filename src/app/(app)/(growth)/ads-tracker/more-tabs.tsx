@@ -38,6 +38,7 @@ export function MoreTabs({
   critic,
   competitors,
   guardrailsPanel,
+  only,
 }: {
   hasAccounts: boolean;
   campaigns: CampaignRow[];
@@ -53,13 +54,15 @@ export function MoreTabs({
   critic: React.ReactNode;
   competitors: React.ReactNode;
   guardrailsPanel: React.ReactNode;
+  /** The tabs this page shows. Default: all of them. */
+  only?: AdsTab[];
 }) {
   const { tab, openTab, critic: criticPrefill } = useAdsUi();
   const criticNonce = criticPrefill?.nonce;
   return (
     <section id="ads-more" className="bg-card rounded-2xl border border-border/50 scroll-mt-4" aria-label="More">
       <div className="flex gap-1 overflow-x-auto border-b border-border/50 px-3 pt-2" role="tablist">
-        {TABS.filter((t) => hasAccounts || (t.id !== "creatives" && t.id !== "guardrails")).map((t) => (
+        {TABS.filter((t) => (!only || only.includes(t.id)) && (hasAccounts || (t.id !== "creatives" && t.id !== "guardrails"))).map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -101,9 +104,9 @@ export function MoreTabs({
 
 // ─── Creatives ───────────────────────────────────────────────────────
 
-function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency: string }) {
-  const { openWizard, openCritic, labelFor } = useAdsUi();
-  const ads = campaigns
+/** Ads that spent in the period, best first: lowest cost per result, then highest click rate. */
+export function rankAds(campaigns: CampaignRow[]) {
+  return campaigns
     .flatMap((c) => c.adSets.flatMap((s) => s.ads.map((a) => ({ ...a, campaign: c.name, kind: c.resultKind }))))
     .filter((a) => a.cur.spend > 0)
     .sort((a, b) => {
@@ -111,6 +114,11 @@ function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency
       const cb = b.cur.costPerResult ?? Number.POSITIVE_INFINITY;
       return ca - cb || (b.cur.linkCtr ?? 0) - (a.cur.linkCtr ?? 0);
     });
+}
+
+function Creatives({ campaigns, currency }: { campaigns: CampaignRow[]; currency: string }) {
+  const { openWizard, openCritic, labelFor } = useAdsUi();
+  const ads = rankAds(campaigns);
   if (ads.length === 0)
     return (
       <p className="text-sm text-text-muted">
@@ -330,7 +338,7 @@ function SetupTab({
       }
     });
 
-  const ring = (on: boolean) => (on ? "ring-2 ring-primary-500/40" : "");
+  const ring = (on: boolean) => `transition-shadow duration-700 ${on ? "ring-2 ring-primary-500/40" : "ring-0"}`;
   const metaAccounts = accounts.filter((a) => a.platform === "meta");
 
   return (
