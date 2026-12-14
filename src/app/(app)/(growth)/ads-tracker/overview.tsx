@@ -10,6 +10,7 @@ import type { AdsSummary } from "@/lib/ai/ads-coach";
 import type { Insight } from "@/lib/ads/insights";
 import { count, money, pct, winResultKind, type Deltas, type Metrics, type ResultKind } from "@/lib/ads/metrics";
 import type { SetupItem } from "@/lib/services/ads-dashboard";
+import { planMoves } from "@/lib/ads/insights";
 import { useAdControls, useAdsUi } from "./ads-ui";
 
 // ─── Toolbar ─────────────────────────────────────────────────────────
@@ -22,12 +23,15 @@ export function Toolbar({
   accounts,
   accountId,
   canLaunch,
+  showPeriod = true,
 }: {
   period: string;
   months: string[];
   accounts: Array<{ id: string; name: string; platform: string }>;
   accountId: string | null;
   canLaunch: boolean;
+  /** The period only changes numbers on the overview, so other pages hide it. */
+  showPeriod?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -60,6 +64,7 @@ export function Toolbar({
           <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 size-4 text-text-muted" />
         </div>
       )}
+      {showPeriod && (
       <div className="relative">
         <select aria-label="Period" value={period} disabled={pending} onChange={(e) => set("period", e.target.value)} className={select}>
           <option value="last7">Last 7 days</option>
@@ -75,6 +80,7 @@ export function Toolbar({
         </select>
         <ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 size-4 text-text-muted" />
       </div>
+      )}
       {pending && <Loader2 className="size-4 animate-spin text-text-muted" aria-label="Loading" />}
       <Button size="sm" variant="ghost" onClick={() => setHelpOpen(true)} aria-label="How this page works">
         <BookOpen /> Help
@@ -181,7 +187,8 @@ export function Moves({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, accountId, hasAccounts]);
 
-  const visible = insights.filter((i) => !dismissed.has(i.id));
+  const { moves, notes } = planMoves(insights);
+  const visible = moves.filter((i) => !dismissed.has(i.id));
   const list = showAll ? visible : visible.slice(0, 3);
 
   const act = (i: Insight) => {
@@ -258,21 +265,25 @@ export function Moves({
               </div>
               <p className="mt-1.5 text-sm font-medium text-foreground">{i.title}</p>
               <p className="text-xs text-text-secondary mt-0.5">{i.why}</p>
+              {i.also.length > 0 && (
+                <p className="text-xs text-text-secondary mt-1">
+                  Same for {i.also.slice(0, 3).join(", ")}
+                  {i.also.length > 3 && ` and ${i.also.length - 3} more`}.
+                </p>
+              )}
               <p className="text-xs text-foreground/80 mt-1">
                 <span className="font-medium">Fix:</span> {i.fix}
               </p>
-              {i.action.kind !== "learn" && (
-                <Button
-                  size="xs"
-                  className="mt-2.5"
-                  variant={i.severity === "urgent" ? "default" : "outline"}
-                  onClick={() => act(i)}
-                  disabled={!!i.action.target && busyId === i.action.target.externalId}
-                >
-                  {busyId && i.action.target?.externalId === busyId ? <Loader2 className="animate-spin" /> : null}
-                  {i.action.label}
-                </Button>
-              )}
+              <Button
+                size="xs"
+                className="mt-2.5"
+                variant={i.severity === "urgent" ? "default" : "outline"}
+                onClick={() => act(i)}
+                disabled={!!i.action.target && busyId === i.action.target.externalId}
+              >
+                {busyId && i.action.target?.externalId === busyId ? <Loader2 className="animate-spin" /> : null}
+                {i.action.label}
+              </Button>
             </li>
           ))}
         </ul>
@@ -281,6 +292,19 @@ export function Moves({
         <button onClick={() => setShowAll((v) => !v)} className="mt-2 text-xs font-medium text-primary-500 hover:underline">
           {showAll ? "Show fewer" : `Show ${visible.length - 3} more`}
         </button>
+      )}
+      {notes.length > 0 && (
+        <details className="mt-3 border-t border-border/40 pt-2.5 text-xs">
+          <summary className="cursor-pointer font-medium text-text-secondary hover:text-foreground">Good to know ({notes.length})</summary>
+          <ul className="mt-2 space-y-2">
+            {notes.map((n) => (
+              <li key={n.id}>
+                <p className="font-medium text-foreground">{n.title}</p>
+                <p className="text-text-secondary">{n.why}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
 

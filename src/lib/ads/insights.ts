@@ -417,3 +417,37 @@ export function healthByTarget(insights: Insight[]): Map<string, { severity: Ins
   }
   return map;
 }
+
+export type Move = Insight & {
+  /** Names of other campaigns or ads with the same problem, folded into this move. */
+  also: string[];
+};
+
+/**
+ * Turn insights into "Today's moves": only ones with something to click
+ * (explanations go to `notes`), and one move per kind of problem. When
+ * three campaigns all have a weak hook, the worst one is the move and the
+ * other two are listed under it instead of filling the list.
+ */
+export function planMoves(insights: Insight[]): { moves: Move[]; notes: Insight[] } {
+  const notes: Insight[] = [];
+  const byFamily = new Map<string, Move>();
+  const moves: Move[] = [];
+  for (const i of insights) {
+    if (i.action.kind === "learn") {
+      notes.push(i);
+      continue;
+    }
+    const family = i.id.split(":")[0];
+    const first = byFamily.get(family);
+    if (first) {
+      first.also.push(i.action.target?.name ?? i.title);
+      first.moneyAtStake += i.moneyAtStake;
+      continue;
+    }
+    const move: Move = { ...i, also: [] };
+    byFamily.set(family, move);
+    moves.push(move);
+  }
+  return { moves, notes };
+}

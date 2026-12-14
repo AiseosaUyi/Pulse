@@ -72,10 +72,10 @@ export function Trend({
                 onFocus={() => setHover(i)}
                 onClick={() => b.href && router.push(b.href, { scroll: false })}
                 className={`group relative flex-1 max-w-16 h-full flex items-end ${b.href ? "cursor-pointer" : "cursor-default"}`}
-                aria-label={`${b.label}: ${money(b.spend, currency)}`}
+                aria-label={`${b.label}: ${money(b.spend, currency)}${b.results != null ? `, ${count(b.results)} ${resultLabel}` : ""}`}
               >
                 <span
-                  className={`block w-full rounded-t-md transition-colors ${hover === i ? "bg-primary-600" : "bg-primary-500/80"}`}
+                  className={`block w-full rounded-t-md transition-colors motion-reduce:transition-none ${hover === i ? "bg-primary-600" : "bg-primary-500/80"}`}
                   style={{ height: `${b.spend > 0 ? Math.max(3, (b.spend / max) * 100) : 0}%` }}
                 />
                 {b.results != null && b.results > 0 && (
@@ -93,6 +93,30 @@ export function Trend({
             {bars.length > 2 && <span>{bars[Math.floor(bars.length / 2)]?.label}</span>}
             <span>{bars[bars.length - 1]?.label}</span>
           </div>
+          <details className="mt-3 text-xs">
+            <summary className="cursor-pointer font-medium text-text-secondary hover:text-foreground">Show the numbers</summary>
+            <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-border/50">
+              <table className="w-full text-left tabular-nums">
+                <caption className="sr-only">Spend {view === "daily" ? "per day" : "per month"}</caption>
+                <thead className="sticky top-0 bg-sidebar text-text-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-1.5 font-medium">{view === "daily" ? "Day" : "Month"}</th>
+                    <th scope="col" className="px-3 py-1.5 text-right font-medium">Spend</th>
+                    {view === "daily" && <th scope="col" className="px-3 py-1.5 text-right font-medium first-letter:uppercase">{resultLabel}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {bars.map((b) => (
+                    <tr key={b.key} className="border-t border-border/40">
+                      <th scope="row" className="px-3 py-1.5 font-normal text-foreground">{b.label}</th>
+                      <td className="px-3 py-1.5 text-right text-foreground">{money(b.spend, currency)}</td>
+                      {view === "daily" && <td className="px-3 py-1.5 text-right text-foreground">{count(b.results ?? 0)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
       )}
     </section>
