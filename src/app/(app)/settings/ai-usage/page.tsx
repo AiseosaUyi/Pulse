@@ -68,7 +68,7 @@ export default async function AiUsagePage() {
             Every generated brief and weekly digest call will appear here.
             Head to{" "}
             <Link href="/intel-feed" className="text-primary-500 hover:underline">
-              Intel Feed
+              Intel feed
             </Link>{" "}
             and tap &quot;Generate&quot; on a competitor post to make your
             first one.

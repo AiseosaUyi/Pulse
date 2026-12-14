@@ -106,7 +106,7 @@ export function ContentBriefsClient({ briefs, tenantSlug, hasVoice }: Props) {
               <>
                 Head to the{" "}
                 <Link href="/intel-feed" className="text-primary-500 hover:underline">
-                  Intel Feed
+                  Intel feed
                 </Link>{" "}
                 and tap &quot;Generate&quot; on a competitor post.
               </>

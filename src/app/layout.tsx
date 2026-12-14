@@ -5,7 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PULSE — Marketing OS",
+  title: "PULSE · Marketing OS",
   description: "Marketing command center for multi-brand founders",
 };
 

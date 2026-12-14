@@ -1078,11 +1078,11 @@ function SlotPanel({
           {isEditingBrief ? (
             <div className="space-y-3 border border-primary-500/20 bg-primary-500/5 p-3.5 rounded-2xl">
               <p className="text-xs font-semibold text-primary-500 flex items-center gap-1.5">
-                <Pencil size={12} /> Edit Briefing & Content Details
+                <Pencil size={12} /> Edit briefing and content details
               </p>
 
               <div>
-                <label className="text-[11px] font-medium text-foreground block mb-1">Topic Title</label>
+                <label className="text-[11px] font-medium text-foreground block mb-1">Topic title</label>
                 <Input
                   value={titleDraft}
                   onChange={(e) => setTitleDraft(e.target.value)}
@@ -1108,7 +1108,7 @@ function SlotPanel({
               </div>
 
               <div>
-                <label className="text-[11px] font-medium text-foreground block mb-1">Why It Matters / Hook Summary</label>
+                <label className="text-[11px] font-medium text-foreground block mb-1">Why it matters (hook summary)</label>
                 <Textarea
                   value={whyItMattersDraft}
                   onChange={(e) => setWhyItMattersDraft(e.target.value)}
@@ -1130,7 +1130,7 @@ function SlotPanel({
               </div>
 
               <div>
-                <label className="text-[11px] font-medium text-foreground block mb-1">Contrarian Angle (optional)</label>
+                <label className="text-[11px] font-medium text-foreground block mb-1">Contrarian angle (optional)</label>
                 <Textarea
                   value={contrarianAngleDraft}
                   onChange={(e) => setContrarianAngleDraft(e.target.value)}
@@ -1143,7 +1143,7 @@ function SlotPanel({
               <div className="flex items-center gap-2 pt-1">
                 <Button size="sm" onClick={handleSaveBrief} disabled={savingBrief} className="gap-1 text-xs">
                   {savingBrief ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                  Save Briefing Details
+                  Save briefing details
                 </Button>
                 <Button
                   size="sm"

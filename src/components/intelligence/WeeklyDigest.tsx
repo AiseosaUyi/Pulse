@@ -37,7 +37,7 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
       {digest.winningFormats.length > 0 && (
         <div className="bg-card rounded-lg border border-border/50 p-3.5">
           <h3 className="text-[13px] font-semibold text-foreground mb-2">
-            Content Formats Winning
+            Content formats winning
           </h3>
           {digest.winningFormats.map((fmt) => (
             <div key={fmt.format} className="mb-2 last:mb-0">
@@ -61,10 +61,10 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
         </div>
       )}
 
-      {/* Recommended Actions */}
+      {/* Recommended actions */}
       <div className="bg-card rounded-lg border border-border/50 p-3.5">
         <h3 className="text-[13px] font-semibold text-foreground mb-2">
-          Recommended Actions
+          Recommended actions
         </h3>
         <ol className="space-y-1.5">
           {digest.recommendedActions.map((action) => (
@@ -85,10 +85,10 @@ export function WeeklyDigest({ digest, tenantName, briefCount }: WeeklyDigestPro
         </ol>
       </div>
 
-      {/* Strategic Brief */}
+      {/* Strategic brief */}
       <div className="bg-card rounded-lg border border-border/50 p-3.5">
         <h3 className="text-[13px] font-semibold text-foreground mb-2">
-          Strategic Brief
+          Strategic brief
         </h3>
         <p className="text-xs leading-relaxed text-text-secondary">
           {digest.strategicBrief}

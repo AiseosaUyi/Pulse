@@ -7,7 +7,7 @@ import type { CompetitorPlatform } from "@/lib/types/intelligence";
 import { AddCompetitorButton } from "./client";
 
 const threatBadge: Record<"high" | "medium" | "low", { variant: "urgent" | "needs_posts" | "active"; label: string }> = {
-  high: { variant: "urgent", label: "High Threat" },
+  high: { variant: "urgent", label: "High threat" },
   medium: { variant: "needs_posts", label: "Medium" },
   low: { variant: "active", label: "Low" },
 };

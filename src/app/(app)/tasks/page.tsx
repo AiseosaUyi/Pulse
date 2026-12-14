@@ -27,7 +27,7 @@ import type {
 } from "@/lib/types/tasks";
 
 export const metadata = {
-  title: "Tasks & Habits",
+  title: "Tasks and habits",
 };
 
 export default async function TasksPage(props: {

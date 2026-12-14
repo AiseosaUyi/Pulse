@@ -42,7 +42,7 @@ const MODEL_OPTIONS = SEEDANCE_MODELS.filter((m) => m.mode === "t2v");
 
 const CLIP_MODES: { id: ClipMode; label: string }[] = [
   { id: "identity", label: "Prompt" },
-  { id: "continuity", label: "Image → Video" },
+  { id: "continuity", label: "Image to video" },
 ];
 
 const RESOLUTIONS = ["480p", "720p", "1080p"];

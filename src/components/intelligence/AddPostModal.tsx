@@ -58,7 +58,7 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
         <div className="bg-sidebar border border-border rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           {/* Header */}
           <div className="flex items-center justify-between p-5 border-b border-border/50">
-            <h2 className="text-lg font-semibold text-foreground">Add Competitor Post</h2>
+            <h2 className="text-lg font-semibold text-foreground">Add competitor post</h2>
             <button onClick={onClose} className="p-1.5 rounded-md hover:bg-card-hover transition-colors">
               <X size={18} className="text-text-muted" />
             </button>
@@ -186,7 +186,7 @@ export function AddPostModal({ isOpen, onClose, competitors, tenantSlug }: AddPo
               disabled={isPending}
               className="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-primary-500 hover:bg-primary-600 transition-colors disabled:opacity-50"
             >
-              {isPending ? "Adding..." : "Add Competitor Post"}
+              {isPending ? "Adding..." : "Add competitor post"}
             </button>
           </form>
         </div>

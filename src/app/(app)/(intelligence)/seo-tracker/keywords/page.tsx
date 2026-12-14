@@ -67,7 +67,7 @@ export default async function KeywordsPage() {
           <p className="text-xl font-bold text-foreground mt-1">{unranked}</p>
         </div>
         <div className="bg-card rounded-xl p-4 border border-border/50">
-          <p className="text-text-secondary text-xs">Total Volume</p>
+          <p className="text-text-secondary text-xs">Total volume</p>
           <p className="text-xl font-bold text-foreground mt-1">
             {totalVolume.toLocaleString()}
           </p>

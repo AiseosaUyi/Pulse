@@ -7,6 +7,7 @@ import { deriveSEOMetrics, getKeywordRankings } from "@/lib/services/seo";
 import { listBlogPosts } from "@/lib/services/blog-posts";
 import { KEYWORD_DIFFICULTY_LABELS } from "@/lib/types/seo";
 import type { BlogPostStatus } from "@/lib/types/blog-posts";
+import { humanize } from "@/lib/utils";
 
 const statusVariant: Record<BlogPostStatus, "published" | "draft_status" | "planned" | "dismissed" | "publish_failed"> = {
   draft: "draft_status",
@@ -58,7 +59,7 @@ export default async function SEODashboardPage() {
             <Search size={20} className="text-primary-500" />
           </div>
           <h3 className="text-foreground font-semibold text-sm group-hover:text-primary-500 transition-colors">
-            Research Keywords
+            Research keywords
           </h3>
           <p className="text-text-muted text-xs mt-1">Discover high-value keyword opportunities with AI</p>
         </Link>
@@ -70,7 +71,7 @@ export default async function SEODashboardPage() {
             <FileText size={20} className="text-primary-500" />
           </div>
           <h3 className="text-foreground font-semibold text-sm group-hover:text-primary-500 transition-colors">
-            Write Blog Post
+            Write blog post
           </h3>
           <p className="text-text-muted text-xs mt-1">AI-generated SEO-optimized articles with scoring</p>
         </Link>
@@ -82,7 +83,7 @@ export default async function SEODashboardPage() {
             <BarChart3 size={20} className="text-primary-500" />
           </div>
           <h3 className="text-foreground font-semibold text-sm group-hover:text-primary-500 transition-colors">
-            Analyze SERP
+            Analyse SERP
           </h3>
           <p className="text-text-muted text-xs mt-1">Reverse-engineer what ranks and why</p>
         </Link>
@@ -188,7 +189,7 @@ export default async function SEODashboardPage() {
                 <div key={post.id} className="p-4 hover:bg-card-hover transition-colors">
                   <p className="text-foreground text-sm font-medium truncate">{post.title}</p>
                   <div className="flex items-center gap-2 mt-1">
-                    <Badge variant={statusVariant[post.status]}>{post.status}</Badge>
+                    <Badge variant={statusVariant[post.status]}>{humanize(post.status)}</Badge>
                     <span className="text-text-muted text-xs">{post.wordCount.toLocaleString()} words</span>
                     <span className="text-text-muted text-xs">·</span>
                     <span className="text-text-muted text-xs">

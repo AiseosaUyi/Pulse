@@ -12,6 +12,7 @@ import type {
 import { GoogleSerpPreview } from "./GoogleSerpPreview";
 import { FaqSchemaBadge } from "./FaqSchemaBadge";
 import { buildGooglePreview } from "@/lib/blog/google-preview";
+import { humanize } from "@/lib/utils";
 
 function statusBadge(status: BlogPostStatus) {
   switch (status) {
@@ -150,7 +151,7 @@ export function BlogCard({
                   flagged
                 </span>
               )}
-              <Badge variant={statusBadge(post.status)}>{post.status}</Badge>
+              <Badge variant={statusBadge(post.status)}>{humanize(post.status)}</Badge>
             </div>
           </div>
 

@@ -333,7 +333,7 @@ export function BrandPositioningEditor({ tenantSlug, initial }: Props) {
                           ),
                         }))
                       }
-                      placeholder="Name — e.g. Nairabox"
+                      placeholder="Name, e.g. Nairabox"
                       disabled={isPending}
                     />
                     <Input

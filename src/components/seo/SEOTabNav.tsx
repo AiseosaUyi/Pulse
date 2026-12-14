@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 const tabs = [
   { label: "Dashboard", href: "/seo-tracker" },
   { label: "Keywords", href: "/seo-tracker/keywords" },
-  { label: "Topical Map", href: "/seo-tracker/topical-map" },
-  { label: "Blog Writer", href: "/seo-tracker/blog-writer" },
+  { label: "Topical map", href: "/seo-tracker/topical-map" },
+  { label: "Blog writer", href: "/seo-tracker/blog-writer" },
   { label: "Programmatic", href: "/seo-tracker/programmatic" },
-  { label: "SERP Analysis", href: "/seo-tracker/serp-analysis" },
+  { label: "SERP analysis", href: "/seo-tracker/serp-analysis" },
 ];
 
 export function SEOTabNav() {

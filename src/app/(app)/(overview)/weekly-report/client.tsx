@@ -76,7 +76,7 @@ export function ReportActionTask({
   if (done) {
     return (
       <Link href="/tasks" className="inline-flex items-center gap-1 text-xs font-semibold text-success-500 hover:underline">
-        <Check size={12} /> In Tasks
+        <Check size={12} /> In tasks
       </Link>
     );
   }

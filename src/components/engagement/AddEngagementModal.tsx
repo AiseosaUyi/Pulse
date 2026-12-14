@@ -41,7 +41,7 @@ export function AddEngagementModal({ isOpen, onClose }: AddEngagementModalProps)
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between p-5 border-b border-border/50">
-            <h2 className="text-lg font-semibold text-foreground">Log Message</h2>
+            <h2 className="text-lg font-semibold text-foreground">Log message</h2>
             <button
               onClick={onClose}
               className="p-1.5 rounded-md hover:bg-card-hover transition-colors"
@@ -153,7 +153,7 @@ export function AddEngagementModal({ isOpen, onClose }: AddEngagementModalProps)
                 Cancel
               </Button>
               <Button type="submit" size="sm" disabled={isPending}>
-                {isPending ? "Logging…" : "Log Message"}
+                {isPending ? "Logging…" : "Log message"}
               </Button>
             </div>
           </form>

@@ -121,7 +121,7 @@ export function CreateAuthorModal({
               id="ca-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Events Editor"
+              placeholder="Events editor"
               disabled={busy}
             />
           </div>

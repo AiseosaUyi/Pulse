@@ -127,8 +127,8 @@ export function TasksView({
     { id: "today", label: "Today", icon: CalendarCheck },
     { id: "workflow", label: "Workflow", icon: Columns3 },
     { id: "board", label: "Board", icon: LayoutGrid },
-    { id: "streaks", label: "Streaks & Breaches", icon: Flame },
-    { id: "standup", label: "Standup Report", icon: FileSpreadsheet },
+    { id: "streaks", label: "Streaks and breaches", icon: Flame },
+    { id: "standup", label: "Standup report", icon: FileSpreadsheet },
   ];
 
   return (
@@ -136,7 +136,7 @@ export function TasksView({
       {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-foreground">Tasks & Habits</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-foreground">Tasks and habits</h1>
           <p className="text-xs text-text-muted mt-0.5">
             Team habits, daily checklists, streaks and accountability.
           </p>
@@ -150,7 +150,7 @@ export function TasksView({
             className="flex items-center gap-1.5 text-xs h-9"
           >
             <CalendarOff size={13} />
-            Record Leave
+            Record leave
           </Button>
 
           <Button
@@ -159,7 +159,7 @@ export function TasksView({
             className="flex items-center gap-1.5 text-xs h-9 bg-primary-500 hover:bg-primary-600 font-semibold"
           >
             <Plus size={15} />
-            New Task
+            New task
           </Button>
         </div>
       </div>

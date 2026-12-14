@@ -216,7 +216,7 @@ function WizardBody({ accounts, profile, targetCost, currency, pageName, market,
                   openTab("setup", "page");
                 }}
               >
-                Pick a Page
+                Pick a page
               </button>
             </div>
           )}

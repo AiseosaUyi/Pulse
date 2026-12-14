@@ -18,7 +18,7 @@ export function PulseSuggestions({ suggestions }: PulseSuggestionsProps) {
     return (
       <div className="bg-card rounded-xl p-6 border border-border/50">
         <h2 className="text-sm font-semibold text-foreground mb-4">
-          Pulse Suggestions
+          Pulse suggestions
         </h2>
         <div className="text-center py-8">
           <p className="text-text-secondary text-sm">All caught up</p>
@@ -33,7 +33,7 @@ export function PulseSuggestions({ suggestions }: PulseSuggestionsProps) {
   return (
     <div className="bg-card rounded-xl p-6 border border-border/50">
       <h2 className="text-sm font-semibold text-foreground mb-5">
-        Pulse Suggestions
+        Pulse suggestions
       </h2>
       <div className="flex flex-col gap-4">
         {suggestions.map((suggestion) => (

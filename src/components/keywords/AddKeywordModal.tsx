@@ -41,7 +41,7 @@ export function AddKeywordModal({ isOpen, onClose }: AddKeywordModalProps) {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between p-5 border-b border-border/50">
-            <h2 className="text-lg font-semibold text-foreground">Track Keyword</h2>
+            <h2 className="text-lg font-semibold text-foreground">Track keyword</h2>
             <button
               onClick={onClose}
               className="p-1.5 rounded-md hover:bg-card-hover transition-colors"
@@ -145,7 +145,7 @@ export function AddKeywordModal({ isOpen, onClose }: AddKeywordModalProps) {
                 Cancel
               </Button>
               <Button type="submit" size="sm" disabled={isPending}>
-                {isPending ? "Saving…" : "Track Keyword"}
+                {isPending ? "Saving…" : "Track keyword"}
               </Button>
             </div>
           </form>

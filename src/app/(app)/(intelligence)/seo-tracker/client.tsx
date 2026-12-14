@@ -12,7 +12,7 @@ export function AddKeywordButton() {
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
         <Plus size={16} />
-        Track Keyword
+        Track keyword
       </Button>
       <AddKeywordModal isOpen={open} onClose={() => setOpen(false)} />
     </>

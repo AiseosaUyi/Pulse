@@ -71,7 +71,7 @@ export function LeaveModal({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CalendarOff size={18} className="text-primary-500" />
-            <h2 className="text-base font-bold text-foreground">Record Planned Leave</h2>
+            <h2 className="text-base font-bold text-foreground">Record planned leave</h2>
           </div>
           <button
             type="button"

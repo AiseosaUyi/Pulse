@@ -102,7 +102,7 @@ export function BoardTab({ occurrences, people, onOpenTask }: BoardTabProps) {
           onChange={(e) => setFilterPerson(e.target.value)}
           className="h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary-500"
         >
-          <option value="all">All People</option>
+          <option value="all">All people</option>
           {people.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -116,7 +116,7 @@ export function BoardTab({ occurrences, people, onOpenTask }: BoardTabProps) {
           onChange={(e) => setFilterPriority(e.target.value)}
           className="h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary-500"
         >
-          <option value="all">All Priorities</option>
+          <option value="all">All priorities</option>
           <option value="urgent">Urgent</option>
           <option value="high">High</option>
           <option value="normal">Normal</option>
@@ -130,7 +130,7 @@ export function BoardTab({ occurrences, people, onOpenTask }: BoardTabProps) {
             onChange={(e) => setFilterTag(e.target.value)}
             className="h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary-500"
           >
-            <option value="all">All Tags</option>
+            <option value="all">All tags</option>
             {allTags.map((t) => (
               <option key={t} value={t}>
                 #{t}
@@ -145,7 +145,7 @@ export function BoardTab({ occurrences, people, onOpenTask }: BoardTabProps) {
           onChange={(e) => setFilterLinked(e.target.value)}
           className="h-8 px-2.5 rounded-lg border border-border bg-background text-foreground text-xs focus:ring-1 focus:ring-primary-500"
         >
-          <option value="all">All Types</option>
+          <option value="all">All types</option>
           <option value="prospect">Prospect</option>
           <option value="event">Event</option>
           <option value="post">Post</option>

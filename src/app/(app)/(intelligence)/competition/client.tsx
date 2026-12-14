@@ -12,7 +12,7 @@ export function AddCompetitorButton() {
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
         <Plus size={16} />
-        Add Competitor
+        Add competitor
       </Button>
       <AddCompetitorModal isOpen={open} onClose={() => setOpen(false)} />
     </>

@@ -164,7 +164,7 @@ export default async function DashboardPage() {
         <StatCard data={stats.profileScore} scoreMax={100} />
         {accountType === "individual" ? (
           <>
-            <StatCard data={stats.postsThisWeek ?? { label: "Posts this week", value: "0", subtitle: "Schedule via Composer" }} />
+            <StatCard data={stats.postsThisWeek ?? { label: "Posts this week", value: "0", subtitle: "Schedule in Composer" }} />
             <StatCard data={stats.avgEngagement ?? { label: "Avg. engagement", value: "—", subtitle: "Connect platforms to see" }} />
           </>
         ) : (
