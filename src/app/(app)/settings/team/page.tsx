@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { SettingsForm } from "@/components/settings/SettingsForm";
 import { InviteLink } from "@/components/settings/InviteLink";
 import { TeamRosterSection } from "@/components/settings/TeamRosterSection";
+import { MemberRoleSelect } from "@/components/settings/MemberRoleSelect";
 import { listTeamMembers } from "@/lib/services/team";
 import { inviteTeammate, revokeInvitation, removeMember, saveLeadAssignment } from "../actions";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -15,7 +16,7 @@ import { SettingsPageHeading } from "../_shared";
 
 interface Member {
   userId: string;
-  role: "owner" | "admin" | "member";
+  role: "owner" | "admin" | "member" | "support";
   displayName: string;
   username: string;
   avatarUrl: string | null;
@@ -111,7 +112,7 @@ export default async function TeamSettingsPage() {
       <SettingsPageHeading
         icon={Users}
         title="Team"
-        subtitle={`Who can access ${tenant.name}. Owners can invite, remove, and change roles.`}
+        subtitle={`Who can access ${tenant.name}. Owners can invite, remove and change roles. Members can run ads; support only sees Conversations.`}
       />
 
       <section className="bg-card border border-border rounded-2xl p-6">
@@ -129,9 +130,13 @@ export default async function TeamSettingsPage() {
                   </p>
                 )}
               </div>
-              <span className="text-xs text-gray-1000 dark:text-text-muted capitalize">
-                {m.role}
-              </span>
+              {tenant.role === "owner" && m.userId !== user.id ? (
+                <MemberRoleSelect userId={m.userId} name={m.displayName} role={m.role} />
+              ) : (
+                <span className="text-xs text-gray-1000 dark:text-text-muted capitalize">
+                  {m.role}
+                </span>
+              )}
               {tenant.role === "owner" && m.userId !== user.id && (
                 <form
                   action={async (fd: FormData) => {
