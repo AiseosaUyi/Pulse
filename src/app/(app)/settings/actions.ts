@@ -93,6 +93,9 @@ export async function inviteTeammate(formData: FormData) {
   if (tenant.role !== "owner" && tenant.role !== "admin") {
     return result(false, "Only owners and admins can invite");
   }
+  if (role === "owner" && tenant.role !== "owner") {
+    return result(false, "Only owners can invite another owner");
+  }
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -214,6 +217,44 @@ export async function removeMember(formData: FormData) {
 
   revalidatePath("/settings");
   return result(true, "Member removed");
+}
+
+const MEMBER_ROLES = ["owner", "admin", "member", "support"] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+/** Owners change a teammate's role. Not their own, and never the last owner. */
+export async function changeMemberRole(userId: string, role: string) {
+  if (!userId) return result(false, "Missing user");
+  if (!(MEMBER_ROLES as readonly string[]).includes(role)) return result(false, "Invalid role");
+
+  const tenant = await getCurrentTenant();
+  if (!tenant || tenant.role !== "owner") return result(false, "Only owners can change roles");
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return result(false, "Unauthorized");
+  if (user.id === userId) return result(false, "You can't change your own role");
+
+  const admin = createAdminClient();
+  const { data: rows } = await admin
+    .from("memberships")
+    .select("user_id, role")
+    .eq("tenant_slug", tenant.slug);
+  const target = (rows ?? []).find((r) => r.user_id === userId);
+  if (!target) return result(false, "That person isn't in this workspace");
+  if (target.role === role) return result(true, "No change");
+  const owners = (rows ?? []).filter((r) => r.role === "owner").length;
+  if (target.role === "owner" && owners <= 1) return result(false, "Can't change the last owner");
+
+  const { error } = await admin
+    .from("memberships")
+    .update({ role })
+    .eq("tenant_slug", tenant.slug)
+    .eq("user_id", userId);
+  if (error) return result(false, error.message);
+
+  revalidatePath("/settings/team");
+  return result(true, "Role updated");
 }
 
 export async function saveTeamMember(formData: FormData) {
