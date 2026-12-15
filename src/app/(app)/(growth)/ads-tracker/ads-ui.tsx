@@ -164,7 +164,7 @@ export function useAdControls() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const denied = useCallback(() => {
-    toast.info("Only owners or admins can change live ads");
+    toast.info("Your role can't run ads. Ask the workspace owner.");
   }, []);
 
   const setStatus = useCallback(

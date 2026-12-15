@@ -86,7 +86,7 @@ export function Toolbar({
         <BookOpen /> Help
       </Button>
       {canLaunch && (
-        <Button size="sm" onClick={() => openWizard()} disabled={!canEdit} title={canEdit ? undefined : "Only owners or admins can launch ads"}>
+        <Button size="sm" onClick={() => openWizard()} disabled={!canEdit} title={canEdit ? undefined : "Your role can't run ads. Ask the workspace owner."}>
           <Plus /> New ad
         </Button>
       )}

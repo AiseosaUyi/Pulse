@@ -133,7 +133,7 @@ function PresetPicker({
             </Field>
           </div>
         </MoreOptions>
-        {!canEdit && <p className="text-xs text-text-muted">Only owners or admins can set this.</p>}
+        {!canEdit && <p className="text-xs text-text-muted">Your role can't run ads. Ask the workspace owner.</p>}
       </StepModalBody>
       <StepModalFooter>
         <Button size="sm" variant="ghost" onClick={onClose} disabled={pending}>
@@ -307,7 +307,7 @@ function PlaybookForm({
             </Field>
           </div>
         </MoreOptions>
-        {!canEdit && <p className="text-xs text-text-muted">Only owners or admins can change this.</p>}
+        {!canEdit && <p className="text-xs text-text-muted">Your role can't run ads. Ask the workspace owner.</p>}
       </StepModalBody>
       <StepModalFooter>
         <Button size="sm" variant="ghost" onClick={onClose} disabled={pending}>
