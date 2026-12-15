@@ -264,7 +264,8 @@ export default async function TeamSettingsPage() {
         </section>
       )}
 
-      <TeamRosterSection members={teamRoster} tenantSlug={tenant.slug} loginMembers={members} />
+      {/* key: remount on workspace switch, or the list keeps the last workspace's people */}
+      <TeamRosterSection key={tenant.slug} members={teamRoster} tenantSlug={tenant.slug} loginMembers={members} />
     </div>
   );
 }
