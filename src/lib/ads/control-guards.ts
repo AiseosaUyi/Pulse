@@ -9,8 +9,13 @@ export const MAX_BUDGET_STEP = 0.5; // 50% per change
 
 export type Guard = { ok: true } | { ok: false; error: string };
 
+/** Anyone on the team can run ads, except the support role (inbox only). */
+export function canRunAds(role: string | null | undefined): boolean {
+  return role === "owner" || role === "admin" || role === "member";
+}
+
 export function canChangeLiveAds(role: string | null | undefined): Guard {
-  return role === "owner" || role === "admin" ? { ok: true } : { ok: false, error: "Only owners or admins can change live ads." };
+  return canRunAds(role) ? { ok: true } : { ok: false, error: "Your role can't run ads. Ask the workspace owner." };
 }
 
 export function checkBudgetChange(input: {

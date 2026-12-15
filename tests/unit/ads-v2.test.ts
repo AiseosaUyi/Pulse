@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compare, computeMetrics, periodRange, resultKindFor, type InsightRow } from "@/lib/ads/metrics";
 import { buildInsights, healthByTarget, type CampaignInput, type InsightsInput } from "@/lib/ads/insights";
-import { canChangeLiveAds, checkBudgetChange, stepBudget } from "@/lib/ads/control-guards";
+import { canChangeLiveAds, canRunAds, checkBudgetChange, stepBudget } from "@/lib/ads/control-guards";
 import { buildLaunchPlan, dailyBudgetProblem, geoTargeting, launchedStructure, launchInputSchema, normalizeCta, suggestedDailyBudget, type LaunchInput } from "@/lib/ads/launch-plan";
 import { businessNumbers, citiesFromGeoScope, parseAdsProfile } from "@/lib/ads/profile";
 
@@ -283,11 +283,15 @@ describe("buildInsights", () => {
 });
 
 describe("control guards", () => {
-  it("only owners and admins", () => {
+  it("anyone on the team except support", () => {
     expect(canChangeLiveAds("owner").ok).toBe(true);
     expect(canChangeLiveAds("admin").ok).toBe(true);
-    expect(canChangeLiveAds("member").ok).toBe(false);
+    expect(canChangeLiveAds("member").ok).toBe(true);
     expect(canChangeLiveAds("support").ok).toBe(false);
+    expect(canChangeLiveAds(null).ok).toBe(false);
+    expect(canRunAds("member")).toBe(true);
+    expect(canRunAds("support")).toBe(false);
+    expect(canRunAds(undefined)).toBe(false);
   });
   it("budget steps of at most 50%, exactly 50% allowed", () => {
     expect(checkBudgetChange({ budgetMode: "daily", current: 5000, next: 7500 }).ok).toBe(true);

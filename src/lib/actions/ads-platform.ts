@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, getCurrentTenant } from "@/lib/auth";
 import { setAdCampaignUtmMapping } from "@/lib/attribution/ads";
+import { canRunAds } from "@/lib/ads/control-guards";
 import {
   createAdBudgetRule,
   setAdBudgetRuleEnabled,
@@ -54,9 +55,7 @@ export async function createBudgetRuleAction(input: {
   const user = await requireUser();
   const tenant = await getCurrentTenant();
   if (!tenant) return { success: false, error: "No tenant selected" };
-  if (tenant.role !== "owner" && tenant.role !== "admin") {
-    return { success: false, error: "Only owners or admins can create budget rules" };
-  }
+  if (!canRunAds(tenant.role)) return { success: false, error: "Your role can't run ads. Ask the workspace owner." };
   try {
     await createAdBudgetRule({ tenantSlug: tenant.slug, createdBy: user.id, ...input });
     revalidatePath("/ads-tracker");
@@ -69,6 +68,7 @@ export async function createBudgetRuleAction(input: {
 export async function toggleBudgetRuleAction(ruleId: string, enabled: boolean): Promise<ActionResult> {
   const tenant = await getCurrentTenant();
   if (!tenant) return { success: false, error: "No tenant selected" };
+  if (!canRunAds(tenant.role)) return { success: false, error: "Your role can't run ads. Ask the workspace owner." };
   await setAdBudgetRuleEnabled(tenant.slug, ruleId, enabled);
   revalidatePath("/ads-tracker");
   return { success: true };
@@ -77,6 +77,7 @@ export async function toggleBudgetRuleAction(ruleId: string, enabled: boolean): 
 export async function deleteBudgetRuleAction(ruleId: string): Promise<ActionResult> {
   const tenant = await getCurrentTenant();
   if (!tenant) return { success: false, error: "No tenant selected" };
+  if (!canRunAds(tenant.role)) return { success: false, error: "Your role can't run ads. Ask the workspace owner." };
   await deleteAdBudgetRule(tenant.slug, ruleId);
   revalidatePath("/ads-tracker");
   return { success: true };

@@ -2,6 +2,7 @@
 // reads the same tenant, period and account the same way.
 
 import { getCurrentTenant } from "@/lib/auth";
+import { canRunAds } from "@/lib/ads/control-guards";
 import { getAdsDashboard } from "@/lib/services/ads-dashboard";
 import type { AdsTab } from "./ads-ui";
 
@@ -27,7 +28,7 @@ export async function loadAdsPage(searchParams: AdsSearchParams) {
   return {
     tenant,
     d,
-    canEdit: tenant.role === "owner" || tenant.role === "admin",
+    canEdit: canRunAds(tenant.role),
     hasAccounts: d.accounts.length > 0,
     metaAccounts: d.accounts.filter((a) => a.platform === "meta" && a.status === "active"),
     tab: TABS.includes(tabParam as AdsTab) ? (tabParam as AdsTab) : null,
