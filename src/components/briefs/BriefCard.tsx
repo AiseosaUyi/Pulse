@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/utils/format";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/button";
 import { BriefEditor } from "@/components/briefs/BriefEditor";
+import { ScheduleBriefModal } from "@/components/briefs/ScheduleBriefModal";
 import { updateBriefStatus, dismissBrief } from "@/lib/actions/briefs";
 import { useDialogs } from "@/components/ui/Dialog";
 import type { ContentBrief, ContentBriefStatus } from "@/lib/types/intelligence";
@@ -37,6 +38,7 @@ export function BriefCard({
 }) {
   const dialogs = useDialogs();
   const [editing, setEditing] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [pendingDismiss, setPendingDismiss] = useState<{
     reason: string | null;
@@ -185,6 +187,11 @@ export function BriefCard({
                 Approve
               </Button>
             )}
+            {brief.status === "approved" && (
+              <Button size="sm" onClick={() => setScheduling(true)} disabled={isPending}>
+                Schedule
+              </Button>
+            )}
             {brief.status !== "dismissed" && (
               <Button
                 variant="ghost"
@@ -246,6 +253,14 @@ export function BriefCard({
           )}
         </div>
       </div>
+
+      {scheduling && (
+        <ScheduleBriefModal
+          tenantSlug={tenantSlug}
+          brief={brief}
+          onClose={() => setScheduling(false)}
+        />
+      )}
 
       {editing && (
         <BriefEditor

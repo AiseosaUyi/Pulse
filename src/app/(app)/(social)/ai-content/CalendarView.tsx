@@ -3,193 +3,188 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import type { ScheduledPost } from "@/lib/types/scheduled-posts";
+import type { ContentCalendar } from "@/lib/services/month-calendar";
+import {
+  dayLabel,
+  monthGrid,
+  shiftMonth,
+  type CalendarItem,
+} from "@/lib/calendar/content-calendar";
+import { CalendarItemDialog } from "./CalendarItemDialog";
+import { STATUS_META, platformColor, platformName } from "./calendar-meta";
 
-const PLATFORM_COLORS: Record<string, string> = {
-  instagram: "#E1306C",
-  linkedin: "#0A66C2",
-  tiktok: "#010101",
-  youtube: "#FF0000",
-  x: "#000000",
-};
-
-const STATUS_DOT: Record<string, string> = {
-  draft: "bg-warning-500",
-  scheduled: "bg-secondary-500",
-  publishing: "bg-blue-400",
-  published: "bg-success-500",
-  failed: "bg-error-500",
-};
-
-function getMondayOf(dateStr: string): Date {
-  const d = new Date(dateStr + "T00:00:00");
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  return d;
-}
-
-function isoDate(d: Date): string {
-  // Build from local date parts — toISOString() converts to UTC first, which
-  // rolls the date over a day early/late for any timezone behind/ahead of UTC
-  // (e.g. "today" resolving to tomorrow in US timezones near midnight).
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function addDays(d: Date, n: number): Date {
-  const copy = new Date(d);
-  copy.setDate(copy.getDate() + n);
-  return copy;
-}
+const MAX_PER_DAY = 3;
+const navButton =
+  "flex size-9 items-center justify-center rounded-lg border border-border text-text-muted hover:text-foreground hover:bg-card-hover transition-colors";
 
 export function CalendarView({
-  initialPosts,
-  initialWeekStart,
+  calendar,
+  tenantSlug,
 }: {
-  initialPosts: ScheduledPost[];
-  initialWeekStart: string;
+  calendar: ContentCalendar;
+  tenantSlug: string;
 }) {
-  const [weekStart, setWeekStart] = useState<Date>(() =>
-    getMondayOf(initialWeekStart.slice(0, 10))
-  );
+  const { month, today, items, failed } = calendar;
+  const [open, setOpen] = useState<CalendarItem | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
 
-  const today = isoDate(new Date());
-
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(weekStart, i);
-    const iso = isoDate(d);
-    const posts = initialPosts.filter((p) => p.scheduledFor.slice(0, 10) === iso);
-    return {
-      iso,
-      dayLabel: d.toLocaleDateString("en-US", { weekday: "short" }),
-      dayNum: d.getDate(),
-      month: d.toLocaleDateString("en-US", { month: "short" }),
-      isToday: iso === today,
-      posts,
-    };
-  });
-
-  const rangeLabel = (() => {
-    const start = weekStart;
-    const end = addDays(weekStart, 6);
-    const startStr = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const endStr = end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    return `${startStr} – ${endStr}`;
-  })();
+  const byDay = new Map<string, CalendarItem[]>();
+  for (const item of items) byDay.set(item.day, [...(byDay.get(item.day) ?? []), item]);
+  const days = monthGrid(month);
+  // The phone list shows this month only, and only days with something on them.
+  const listed = days.filter((d) => d.startsWith(month) && byDay.has(d));
 
   return (
-    <div className="bg-card rounded-2xl border border-border p-5 mb-6">
-      {/* Header */}
+    <div className="bg-card rounded-2xl border border-border p-4 md:p-5">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-semibold text-foreground">{rangeLabel}</h2>
+        <h2 className="text-base font-semibold text-foreground">
+          {dayLabel(`${month}-01`, { month: "long", year: "numeric" })}
+        </h2>
         <div className="flex items-center gap-1">
-          <button
-            onClick={() => setWeekStart((w) => addDays(w, -7))}
-            className="flex size-7 items-center justify-center rounded-lg border border-border text-text-muted hover:text-foreground hover:bg-card-hover transition-colors"
-            aria-label="Previous week"
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <button
-            onClick={() => setWeekStart(getMondayOf(today))}
-            className="px-2 py-1 rounded-lg border border-border text-xs text-text-muted hover:text-foreground hover:bg-card-hover transition-colors"
+          <Link href={`/ai-content?month=${shiftMonth(month, -1)}`} className={navButton} aria-label="Previous month">
+            <ChevronLeft size={16} />
+          </Link>
+          <Link
+            href="/ai-content"
+            className="flex h-9 items-center px-3 rounded-lg border border-border text-xs text-text-muted hover:text-foreground hover:bg-card-hover transition-colors"
           >
             Today
-          </button>
-          <button
-            onClick={() => setWeekStart((w) => addDays(w, 7))}
-            className="flex size-7 items-center justify-center rounded-lg border border-border text-text-muted hover:text-foreground hover:bg-card-hover transition-colors"
-            aria-label="Next week"
-          >
-            <ChevronRight size={14} />
-          </button>
+          </Link>
+          <Link href={`/ai-content?month=${shiftMonth(month, 1)}`} className={navButton} aria-label="Next month">
+            <ChevronRight size={16} />
+          </Link>
         </div>
       </div>
 
-      {/* Day grid — scrollable on mobile */}
-      <div className="overflow-x-auto">
-        <div className="grid grid-cols-7 gap-2 min-w-[560px]">
-          {days.map((day) => (
-            <div key={day.iso} className="flex flex-col gap-1.5">
-              {/* Day header */}
-              <div className="text-center mb-1">
-                <p className="text-[11px] text-text-muted">{day.dayLabel}</p>
-                <div
-                  className={[
-                    "mx-auto mt-0.5 flex size-6 items-center justify-center rounded-full text-xs font-medium",
-                    day.isToday
-                      ? "bg-primary-500 text-white"
-                      : "text-foreground",
-                  ].join(" ")}
-                >
-                  {day.dayNum}
-                </div>
-              </div>
+      {failed && (
+        <p role="alert" className="mb-4 rounded-lg bg-error-500/10 px-3 py-2 text-sm text-error-500">
+          Some posts could not be loaded. Refresh the page to try again.
+        </p>
+      )}
 
-              {/* Day cell */}
-              <div
-                className={[
-                  "rounded-xl border min-h-[90px] flex flex-col gap-1.5 p-2 transition-colors",
-                  day.isToday ? "border-primary-500/40 bg-primary-50/30" : "border-border bg-background/50",
-                ].join(" ")}
-              >
-                {day.posts.length === 0 ? (
-                  <Link
-                    href={`/composer?date=${day.iso}`}
-                    className="flex flex-1 items-center justify-center opacity-0 hover:opacity-100 transition-opacity group"
-                    title="Draft a post for this day"
-                  >
-                    <span className="flex items-center gap-0.5 text-[10px] text-text-muted group-hover:text-primary-500">
-                      <Plus size={10} /> Draft
-                    </span>
-                  </Link>
-                ) : (
-                  day.posts.map((post) => {
-                    const color = PLATFORM_COLORS[post.platform] ?? "#888";
-                    const dot = STATUS_DOT[post.status] ?? "bg-text-muted";
-                    return (
-                      <div
-                        key={post.id}
-                        className="rounded-lg p-1.5 text-[10px] leading-tight"
-                        style={{ backgroundColor: `${color}14`, borderLeft: `2px solid ${color}` }}
-                        title={post.content}
-                      >
-                        <div className="flex items-center gap-1 mb-0.5">
-                          <span className={`size-1.5 rounded-full shrink-0 ${dot}`} />
-                          <span className="font-medium capitalize" style={{ color }}>
-                            {post.platform}
-                          </span>
-                        </div>
-                        <p className="text-text-secondary line-clamp-2 leading-tight">
-                          {post.content}
-                        </p>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
+      {/* Month grid */}
+      <div className="hidden md:block">
+        <div className="grid grid-cols-7 pb-2">
+          {days.slice(0, 7).map((d) => (
+            <p key={d} className="px-2 text-xs text-text-muted">
+              {dayLabel(d, { weekday: "short" })}
+            </p>
           ))}
         </div>
+        <div className="grid grid-cols-7 border-l border-t border-border/60">
+          {days.map((day) => {
+            const all = byDay.get(day) ?? [];
+            const shown = expanded === day ? all : all.slice(0, MAX_PER_DAY);
+            const inMonth = day.startsWith(month);
+            return (
+              <div
+                key={day}
+                className={`group min-h-28 min-w-0 border-r border-b border-border/60 p-1.5 flex flex-col gap-1 ${
+                  inMonth ? "" : "bg-background/60"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`flex size-6 items-center justify-center rounded-full text-xs ${
+                      day === today
+                        ? "bg-primary-500 text-white font-semibold"
+                        : inMonth
+                          ? "text-foreground"
+                          : "text-text-muted"
+                    }`}
+                  >
+                    {Number(day.slice(8))}
+                  </span>
+                  {day >= today && (
+                    <Link
+                      href={`/composer?date=${day}`}
+                      aria-label={`Write a post for ${dayLabel(day, { month: "long", day: "numeric" })}`}
+                      className="flex size-6 items-center justify-center rounded text-text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-primary-500"
+                    >
+                      <Plus size={14} />
+                    </Link>
+                  )}
+                </div>
+                {shown.map((item) => (
+                  <ItemButton key={`${item.kind}-${item.id}`} item={item} onOpen={setOpen} />
+                ))}
+                {all.length > MAX_PER_DAY && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(expanded === day ? null : day)}
+                    className="px-1.5 text-left text-xs text-text-muted hover:text-foreground"
+                  >
+                    {expanded === day ? "Show less" : `+${all.length - MAX_PER_DAY} more`}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 mt-4 pt-3 border-t border-border/30 flex-wrap">
-        {[
-          { dot: "bg-warning-500", label: "Draft" },
-          { dot: "bg-secondary-500", label: "Planned" },
-          { dot: "bg-success-500", label: "Posted" },
-        ].map(({ dot, label }) => (
-          <div key={label} className="flex items-center gap-1.5">
-            <span className={`size-2 rounded-full ${dot}`} />
-            <span className="text-text-muted text-xs">{label}</span>
+      {/* Phone: a plain list of the days that have posts */}
+      <div className="md:hidden space-y-4">
+        {listed.length === 0 && !failed && (
+          <p className="py-8 text-center text-sm text-text-muted">Nothing on the calendar this month.</p>
+        )}
+        {listed.map((day) => (
+          <div key={day}>
+            <p className={`mb-1.5 text-xs ${day === today ? "font-semibold text-primary-500" : "text-text-muted"}`}>
+              {day === today ? "Today" : dayLabel(day, { weekday: "short", month: "short", day: "numeric" })}
+            </p>
+            <div className="space-y-1.5">
+              {byDay.get(day)!.map((item) => (
+                <ItemButton key={`${item.kind}-${item.id}`} item={item} onOpen={setOpen} large />
+              ))}
+            </div>
           </div>
         ))}
-        <span className="ml-auto text-xs text-text-muted">Pulse plans the posts. You post them.</span>
       </div>
+
+      <div className="flex items-center gap-4 mt-4 flex-wrap">
+        {(["draft", "planned", "late", "posted", "failed"] as const).map((s) => (
+          <span key={s} className="flex items-center gap-1.5 text-xs text-text-muted">
+            <span className={`size-2 rounded-full ${STATUS_META[s].dot}`} />
+            {STATUS_META[s].label}
+          </span>
+        ))}
+      </div>
+
+      {open && (
+        <CalendarItemDialog item={open} tenantSlug={tenantSlug} onClose={() => setOpen(null)} />
+      )}
     </div>
+  );
+}
+
+function ItemButton({
+  item,
+  onOpen,
+  large = false,
+}: {
+  item: CalendarItem;
+  onOpen: (item: CalendarItem) => void;
+  large?: boolean;
+}) {
+  const color = platformColor(item.platform);
+  const status = STATUS_META[item.status];
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item)}
+      title={`${platformName(item.platform)}: ${item.title} (${status.label})`}
+      className={`flex w-full min-w-0 items-center gap-1.5 rounded-md text-left text-foreground hover:brightness-95 ${
+        large ? "min-h-11 px-3 py-2 text-sm" : "px-1.5 py-1 text-xs"
+      }`}
+      style={{ backgroundColor: `color-mix(in srgb, ${color} 12%, transparent)` }}
+    >
+      <span className={`size-2 shrink-0 rounded-full ${status.dot}`} aria-hidden />
+      <span className="shrink-0 font-medium" style={{ color }}>
+        {platformName(item.platform)}
+      </span>
+      <span className="truncate">{item.title}</span>
+      <span className="sr-only">{status.label}</span>
+    </button>
   );
 }

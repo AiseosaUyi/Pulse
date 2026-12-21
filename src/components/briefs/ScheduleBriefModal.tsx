@@ -1,106 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { Calendar, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/Badge";
+import { toast } from "@/components/ui/Toaster";
 import { scheduleBriefPost } from "@/lib/actions/scheduled-posts";
 import type { ContentBrief } from "@/lib/types/intelligence";
 
-interface Props {
-  tenantSlug: string;
-  briefs: ContentBrief[];
-}
-
-export function AIContentClient({ tenantSlug, briefs }: Props) {
-  const [scheduling, setScheduling] = useState<ContentBrief | null>(null);
-
-  return (
-    <>
-      <div className="space-y-4">
-        {briefs.map((b) => (
-          <div
-            key={b.id}
-            className="p-4 rounded-lg bg-background border border-border/30 hover:border-border transition-colors"
-          >
-            <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xs font-medium text-primary-500 capitalize">
-                  {b.platform}
-                </span>
-                <span className="text-text-muted text-xs">·</span>
-                <span className="text-text-muted text-xs capitalize">
-                  {b.contentType}
-                </span>
-                {b.competitorName && (
-                  <>
-                    <span className="text-text-muted text-xs">·</span>
-                    <span className="text-text-muted text-xs truncate">
-                      from {b.competitorName}
-                    </span>
-                  </>
-                )}
-              </div>
-              <Badge
-                variant={b.status === "approved" ? "active" : "opportunity"}
-              >
-                {b.status}
-              </Badge>
-            </div>
-            <p className="text-foreground text-sm font-medium mb-1">{b.title}</p>
-            {b.draftContent && (
-              <p className="text-foreground/80 text-sm leading-relaxed line-clamp-3">
-                {b.draftContent}
-              </p>
-            )}
-            <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/20 flex-wrap gap-2">
-              <div className="flex items-center gap-4 text-xs flex-wrap">
-                {b.seoKeywords && b.seoKeywords.length > 0 && (
-                  <span className="text-text-muted">
-                    Keywords:{" "}
-                    <span className="text-text-secondary">
-                      {b.seoKeywords.slice(0, 3).join(", ")}
-                    </span>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/content-briefs"
-                  className="px-3 py-1.5 text-xs bg-primary-500/10 text-primary-500 rounded-md hover:bg-primary-500/20 transition-colors font-medium"
-                >
-                  Edit
-                </Link>
-                <Button
-                  size="sm"
-                  onClick={() => setScheduling(b)}
-                  disabled={b.status === "published"}
-                >
-                  <Calendar size={12} />
-                  Schedule
-                </Button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {scheduling && (
-        <ScheduleModal
-          tenantSlug={tenantSlug}
-          brief={scheduling}
-          onClose={() => setScheduling(null)}
-        />
-      )}
-    </>
-  );
-}
-
-function ScheduleModal({
+export function ScheduleBriefModal({
   tenantSlug,
   brief,
   onClose,
@@ -133,6 +43,7 @@ function ScheduleModal({
         setError(res.error);
         return;
       }
+      toast.success("Added to the calendar");
       onClose();
     });
   };

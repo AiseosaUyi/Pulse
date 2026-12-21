@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { safeHttpUrl } from "@/lib/calendar/content-calendar";
 import type { ScheduledPostStatus } from "@/lib/types/scheduled-posts";
 
 type ActionResult<T = unknown> =
@@ -56,17 +57,54 @@ export async function updateScheduledPostStatus(
   return { success: true };
 }
 
+/** Records that a person put the post up by hand. The link is optional. */
+export async function markScheduledPostPosted(
+  tenantSlug: string,
+  id: string,
+  rawUrl: string
+): Promise<ActionResult> {
+  const typed = rawUrl.trim();
+  const url = safeHttpUrl(typed);
+  if (typed && !url) {
+    return { success: false, error: "That link does not look right. It should start with https://" };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("scheduled_posts")
+    .update({
+      status: "published",
+      posted_at: new Date().toISOString(),
+      ...(url ? { platform_post_url: url } : {}),
+    })
+    .eq("id", id)
+    .eq("tenant_slug", tenantSlug)
+    .neq("status", "published")
+    .select("id");
+  if (error) return { success: false, error: error.message };
+  if (!data?.length) {
+    return { success: false, error: "This post was already marked as posted or removed. Refresh the page." };
+  }
+  revalidatePath("/ai-content");
+  return { success: true };
+}
+
+/** Takes a post off the calendar. A posted one stays: it is the record. */
 export async function deleteScheduledPost(
   tenantSlug: string,
   id: string
 ): Promise<ActionResult> {
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("scheduled_posts")
     .delete()
     .eq("id", id)
-    .eq("tenant_slug", tenantSlug);
+    .eq("tenant_slug", tenantSlug)
+    .neq("status", "published")
+    .select("id");
   if (error) return { success: false, error: error.message };
+  if (!data?.length) {
+    return { success: false, error: "This post was already posted or removed. Refresh the page." };
+  }
   revalidatePath("/ai-content");
   return { success: true };
 }
