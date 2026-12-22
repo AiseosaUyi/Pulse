@@ -11,6 +11,7 @@ import { embed } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { estimateCostUsd, getModelId, logAiCall } from "@/lib/ai/gateway";
+import { embeddingText } from "./embed-text";
 
 const MODEL = "text-embedding-3-large";
 // 1536 dims (NOT the 3072 default): pgvector HNSW indexes cap at 2000
@@ -74,7 +75,8 @@ export async function embedSeoPost(
   try {
     const { embedding, usage } = await embed({
       model: openai.textEmbeddingModel(MODEL),
-      value: normalize(input.bodyText),
+      // Words only, capped: the whole rich-text JSON went past the model's 8,192 token limit.
+      value: normalize(embeddingText(input.bodyText)),
       providerOptions: { openai: { dimensions: DIMENSIONS } },
     });
 
